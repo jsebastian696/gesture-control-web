@@ -5,87 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gesture-control-web · demo</title>
   <meta name="description" content="Control a web page with your hand in front of the webcam: click, drag, scroll, zoom, turn pages, 👍 👎 ✌️ 🤘 🤙. · Controla una página web con la mano frente a la cámara.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
-    :root{--fg:#14161a;--muted:#5d6470;--line:#e3e6ea;--bg:#fafbfc;--card:#fff;--accent:#0b9fd4}
-    @media (prefers-color-scheme:dark){:root{--fg:#eef0f3;--muted:#9aa3ae;--line:#2a2f36;--bg:#0f1115;--card:#171a20;--accent:#2dc8ff}}
+    :root{--bg:#0a0c10;--panel:#11151c;--card:#161b24;--line:#232a36;--fg:#e8ebf0;--muted:#8a93a3;--accent:#c6f432;--accent-ink:#0a0c10;
+      --sans:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:dark}
     *{box-sizing:border-box}
-    body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
-    .layout{max-width:1500px;margin:0 auto;padding:24px 24px 80px;display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:28px;align-items:start}
+    body{margin:0;font:16px/1.5 var(--sans);color:var(--fg);background:var(--bg);
+      background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:44px 44px;background-attachment:fixed}
+    body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 30% 0%,transparent 0,var(--bg) 70%);pointer-events:none;z-index:-1}
+    .layout{max-width:1500px;margin:0 auto;padding:22px 24px 70px;display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:24px;align-items:start}
     @media (max-width:1100px){.layout{grid-template-columns:1fr}.panel{position:static!important;order:-1}}
-    .top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:6px}
-    .langs{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-    .langs button{font:600 13px system-ui;padding:6px 12px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+    .top{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+    .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+    h1{font:700 28px/1 var(--sans);letter-spacing:-.02em;margin:0}
+    .tag{font:600 12px var(--mono);color:var(--accent-ink);background:var(--accent);padding:4px 8px;border-radius:6px;letter-spacing:.02em}
+    .right{display:flex;gap:10px;align-items:center}
+    .langs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+    .langs button{font:600 12px var(--mono);padding:7px 11px;border:0;background:transparent;color:var(--muted);cursor:pointer}
     .langs button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
-    h1{font-size:clamp(30px,4vw,44px);line-height:1.1;margin:0 0 10px}
-    .lead{color:var(--muted);margin:0 0 18px;max-width:64ch}
-    gesture-control-toggle{--gesture-button-bg:var(--fg);--gesture-button-color:var(--bg);font-size:17px}
-    .muted{color:var(--muted);font-size:14px}
-    section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:20px 0}
-    h2{font-size:15px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-    .how{margin:0 0 14px;font-size:15px}
+    gesture-control-toggle{--gesture-button-bg:var(--accent);--gesture-button-color:var(--accent-ink);--gesture-button-active:#ff5c8a;--gesture-button-radius:10px;font:700 15px var(--sans)}
+    section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 18px}
+    h2{display:flex;align-items:center;gap:10px;margin:0 0 14px;font:600 13px var(--mono);color:var(--fg);letter-spacing:.02em}
+    h2 i{font-style:normal;color:var(--accent)}
+    h2 .chip{margin-left:auto;font:400 12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+    .muted{color:var(--muted);font:400 12px var(--mono)}
 
     /* Sticky panel: camera + live gestures */
     .panel{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
-    .cam{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0d1117;border:1px solid var(--line)}
-    .cam .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9aa3ae;text-align:center;padding:20px;font-size:15px}
-    .cam .placeholder b{font-size:46px}
+    .cam{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#06080b;border:1px solid var(--line)}
+    .cam .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:20px;font:400 13px var(--mono)}
+    .cam .placeholder b{font-size:40px;filter:grayscale(1);opacity:.7}
     .cam.on .placeholder{display:none}
-    .now{font-weight:700;font-size:16px;min-height:24px;text-align:center}
+    .now{font:600 14px var(--mono);min-height:22px;text-align:center;color:var(--accent)}
     .board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-    .g{border:2px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;background:var(--card);transition:border-color .15s,background .15s,transform .15s}
-    .g b{display:block;font-size:26px;line-height:1.15}
-    .g span{display:block;font-weight:700;font-size:12px;line-height:1.25}
-    .g small{display:block;color:var(--muted);font-size:11px;line-height:1.25}
-    .g.lit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--card));transform:scale(1.05)}
+    .g{border:1px solid var(--line);border-radius:10px;padding:9px 4px;text-align:center;background:var(--card);transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
+    .g b{display:block;font-size:24px;line-height:1.15}
+    .g span{display:block;font:700 12px/1.25 var(--sans);margin-top:3px}
+    .g small{display:block;color:var(--muted);font:400 10px/1.3 var(--mono)}
+    .g.lit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));transform:scale(1.05);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 40%,transparent)}
 
     /* Book */
-    .book{position:relative;height:260px;perspective:1400px}
-    .page{position:absolute;inset:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;
-      font-weight:800;font-size:26px;backface-visibility:hidden;transition:transform .55s cubic-bezier(.3,.7,.2,1),opacity .55s;transform-origin:left center}
-    .page em{font-style:normal;font-size:64px;line-height:1.1}
-    .page small{font-weight:600;font-size:14px;opacity:.85;margin-top:8px}
+    .book{position:relative;height:250px;perspective:1400px}
+    .page{position:absolute;inset:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;
+      font:700 26px/1.2 var(--sans);backface-visibility:hidden;transition:transform .55s cubic-bezier(.3,.7,.2,1),opacity .55s;transform-origin:left center}
+    .page em{font-style:normal;font-size:60px;line-height:1.1;margin-bottom:6px}
+    .page small{font:400 13px var(--mono);opacity:.85;margin-top:10px}
     .page.gone-left{transform:rotateY(-100deg);opacity:0}
     .page.gone-right{transform:translateX(30px);opacity:0}
     .pager{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:12px}
-    .pager button{font:600 15px system-ui;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
-    .hint{display:inline-block;animation:sweep 1.6s ease-in-out infinite}
-    @keyframes sweep{0%,100%{transform:translateX(14px)}50%{transform:translateX(-14px)}}
-    @media (prefers-reduced-motion:reduce){.hint{animation:none}.page{transition:none}}
+    .pager button{font:600 14px var(--mono);padding:7px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+    @media (prefers-reduced-motion:reduce){.page{transition:none}}
 
     /* Kanban */
     .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
     @media (max-width:640px){.kanban{grid-template-columns:1fr}}
-    .col{background:color-mix(in srgb,var(--fg) 4%,transparent);border:2px dashed transparent;border-radius:14px;padding:12px;min-height:210px;transition:border-color .15s,background .15s}
-    .col h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between}
-    .col.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-    .kcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;font-weight:600;cursor:grab;user-select:none;touch-action:none}
-    .kcard.ghost{opacity:.35}
-    .kcard.floating{position:fixed;z-index:2147483150;pointer-events:none;transform:rotate(3deg) scale(1.04);box-shadow:0 14px 34px rgba(0,0,0,.25)}
+    .col{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px;min-height:200px;transition:border-color .15s,background .15s}
+    .col h3{margin:0 0 10px;font:600 12px var(--mono);color:var(--muted);display:flex;justify-content:space-between}
+    .col.over{border-color:var(--accent);border-style:solid;background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+    .kcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px;margin-bottom:9px;font:500 15px var(--sans);cursor:grab;user-select:none;touch-action:none}
+    .kcard.ghost{opacity:.3}
+    .kcard.floating{position:fixed;z-index:2147483150;pointer-events:none;transform:rotate(3deg) scale(1.04);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 
     /* Zoom */
-    .zoombox{position:relative;height:300px;overflow:hidden;border-radius:14px;background:#0b1d2a}
+    .zoombox{position:relative;height:290px;overflow:hidden;border-radius:12px;background:#0b1d2a}
     .zoombox svg{width:100%;height:100%;display:block;transform-origin:50% 50%;transition:transform .06s linear}
-    .zoominfo{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font:700 14px system-ui;padding:6px 10px;border-radius:999px}
+    .zoominfo{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.65);color:var(--accent);font:600 13px var(--mono);padding:5px 10px;border-radius:8px}
 
     /* Clicks, slider, list */
-    .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-    .targets button{font:600 18px system-ui;padding:24px 8px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+    .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}
+    .targets button{font:700 17px var(--sans);padding:22px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;transition:border-color .15s,background .15s}
     .targets button:hover{border-color:var(--accent)}
-    .targets button.hit{background:var(--accent);color:#04202b;border-color:var(--accent)}
-    .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .targets button.hit{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
     @media (max-width:760px){.two{grid-template-columns:1fr}}
     .two section{margin:0}
-    .slider{position:relative;height:44px;border-radius:22px;background:color-mix(in srgb,var(--fg) 8%,transparent);touch-action:none;cursor:pointer}
-    .fill{position:absolute;inset:0 auto 0 0;width:20%;border-radius:22px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
-    .knob{position:absolute;top:2px;left:calc(20% - 20px);width:40px;height:40px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-    .list{height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
-    .list div{padding:14px 16px;border-bottom:1px solid var(--line)}
+    .slider{position:relative;height:44px;border-radius:22px;background:var(--card);border:1px solid var(--line);touch-action:none;cursor:pointer}
+    .fill{position:absolute;inset:0 auto 0 0;width:20%;border-radius:22px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+    .knob{position:absolute;top:1px;left:calc(20% - 20px);width:40px;height:40px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}
+    .list{height:210px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+    .list div{padding:12px 14px;border-bottom:1px solid var(--line);font:400 13px var(--mono)}
 
-    .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:14px 22px;border-radius:14px;font-weight:700;font-size:18px;opacity:0;transition:.25s;z-index:2147483200;pointer-events:none}
+    .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--accent);color:var(--accent-ink);padding:13px 20px;border-radius:12px;font:700 17px var(--sans);opacity:0;transition:.25s;z-index:2147483200;pointer-events:none}
     .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
     .confetti{position:fixed;top:-60px;font-size:34px;z-index:2147483200;pointer-events:none;animation:fall linear forwards}
     @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
-    code{font:13px ui-monospace,monospace;background:color-mix(in srgb,var(--fg) 7%,transparent);padding:2px 5px;border-radius:5px}
+    footer{font:400 12px var(--mono);color:var(--muted);margin-top:6px}
+    footer code{color:var(--fg)}
     a{color:var(--accent)}
   </style>
 </head>
@@ -93,31 +100,28 @@
 <div class="layout">
   <main>
     <div class="top">
-      <gesture-control-toggle id="toggle" preview-target="#cam"><span data-i18n="toggle"></span></gesture-control-toggle>
-      <div class="langs" role="group" aria-label="Language / Idioma">
-        <button type="button" data-set-lang="en">EN</button><button type="button" data-set-lang="es">ES</button>
+      <div class="brand"><h1>gesture-control-web</h1><span class="tag">sandbox</span></div>
+      <div class="right">
+        <gesture-control-toggle id="toggle" preview-target="#cam"><span data-i18n="toggle"></span></gesture-control-toggle>
+        <div class="langs" role="group" aria-label="Language / Idioma">
+          <button type="button" data-set-lang="en">EN</button><button type="button" data-set-lang="es">ES</button>
+        </div>
       </div>
     </div>
-    <h1>gesture-control-web</h1>
-    <p class="lead" data-i18n="lead"></p>
-    <p class="muted" id="status"></p>
 
     <section>
-      <h2 data-i18n="sBook"></h2>
-      <p class="how"><span class="hint">👋</span> <span data-i18n="bookHow"></span></p>
+      <h2><i>01</i><span data-i18n="sBook"></span><span class="chip" data-i18n="bookHow"></span></h2>
       <div class="book" id="book"></div>
       <div class="pager"><button type="button" id="prev">←</button><span class="muted" id="pageNum"></span><button type="button" id="next">→</button></div>
     </section>
 
     <section>
-      <h2 data-i18n="sKanban"></h2>
-      <p class="how" data-i18n="kanbanHow"></p>
+      <h2><i>02</i><span data-i18n="sKanban"></span><span class="chip" data-i18n="kanbanHow"></span></h2>
       <div class="kanban" id="kanban"></div>
     </section>
 
     <section>
-      <h2 data-i18n="sZoom"></h2>
-      <p class="how" data-i18n="zoomHow"></p>
+      <h2><i>03</i><span data-i18n="sZoom"></span><span class="chip" data-i18n="zoomHow"></span></h2>
       <div class="zoombox" id="zoombox">
         <svg id="scene" viewBox="0 0 800 300" role="img" aria-label="Landscape">
           <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3a66"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
@@ -134,38 +138,35 @@
     </section>
 
     <section>
-      <h2 data-i18n="s1"></h2>
-      <p class="how" data-i18n="clickHow"></p>
+      <h2><i>04</i><span data-i18n="s1"></span><span class="chip" data-i18n="clickHow"></span></h2>
       <div class="targets" id="targets"></div>
       <p class="muted"><span data-i18n="hits"></span>: <span id="hits">0</span></p>
     </section>
 
     <div class="two">
       <section>
-        <h2 data-i18n="s2"></h2>
-        <p class="how" data-i18n="sliderHow"></p>
+        <h2><i>05</i><span data-i18n="s2"></span><span class="chip" data-i18n="sliderHow"></span></h2>
         <div class="slider" id="slider"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
         <p class="muted"><span data-i18n="value"></span>: <span id="rangeValue">20</span></p>
       </section>
       <section>
-        <h2 data-i18n="s3"></h2>
-        <p class="how" data-i18n="scrollHow"></p>
+        <h2><i>06</i><span data-i18n="s3"></span><span class="chip" data-i18n="scrollHow"></span></h2>
         <div class="list" id="list"></div>
       </section>
     </div>
 
-    <p class="muted">
+    <footer>
       MIT · <a href="https://github.com/jsebastian696/gesture-control-web">GitHub</a> ·
       <a href="https://www.npmjs.com/package/gesture-control-web">npm</a> ·
-      <span data-i18n="useIt"></span> <code>&lt;gesture-control-toggle&gt;&lt;/gesture-control-toggle&gt;</code>
-    </p>
+      <code>npm i gesture-control-web</code>
+    </footer>
   </main>
 
   <aside class="panel" aria-label="Camera and gestures">
     <div class="cam" id="cam"><div class="placeholder"><b>📷</b><span data-i18n="camOff"></span></div></div>
     <div class="now" id="now" aria-live="polite"></div>
     <div class="board" id="board"></div>
-    <p class="muted" data-i18n="boardNote"></p>
+    <p class="muted" style="text-align:center" data-i18n="boardNote"></p>
   </aside>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -175,15 +176,15 @@
   const I18N = {
     en: {
       lead: 'Control this page with your hand in front of the camera — no mouse, no touch. Hand tracking runs in your browser with MediaPipe: the video never leaves your computer.',
-      toggle: 'Use my hand (Alt+G)', camOff: 'Your camera will show here. Press "Use my hand".',
+      toggle: 'Use my hand · Alt+G', camOff: 'camera off — press “Use my hand”',
       idle: 'You need a webcam. Sit about half a meter away and show an open hand to the camera.',
       active: 'On. Every gesture lights up on the right.', stopped: 'Off.',
-      boardNote: '✌️ opens a dialog: answer with 👍 or 👎.', now: 'Now:',
-      sBook: 'Turn the page', bookHow: 'Sweep your palm quickly to one side, like turning a book page: towards your left = next, towards your right = back.',
-      sKanban: 'Drag and drop', kanbanHow: 'Point at a card, pinch (thumb + index) and hold, move it to another column and let go.',
-      sZoom: 'Zoom with both hands', zoomHow: 'Pinch with both hands over the image and spread them apart to zoom in; bring them together to zoom out.',
-      s1: 'Click', clickHow: 'Point and pinch quickly (thumb + index).', s2: 'Slider', sliderHow: 'Pinch on the slider, hold and move.',
-      s3: 'Scroll', scrollHow: 'Close your fist over the list and move it up or down.',
+      boardNote: '✌️ → dialog · 👍 yes · 👎 no', now: '▸',
+      sBook: 'Turn the page', bookHow: '👋 palm sweep ← next · → back',
+      sKanban: 'Drag and drop', kanbanHow: '🤏 pinch · hold · move · release',
+      sZoom: 'Two-hand zoom', zoomHow: '🙌 pinch with both hands · spread',
+      s1: 'Click', clickHow: '🤏 quick pinch', s2: 'Slider', sliderHow: '🤏 pinch · hold · move',
+      s3: 'Scroll', scrollHow: '✊ fist · up / down',
       hits: 'Hits', value: 'Value', item: 'Item', useIt: 'Add it to your site:', page: 'Page',
       targets: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
       board: {
@@ -199,15 +200,15 @@
     },
     es: {
       lead: 'Controla esta página con la mano frente a la cámara, sin mouse y sin tocar la pantalla. El reconocimiento de manos corre en tu navegador con MediaPipe: el video nunca sale de tu equipo.',
-      toggle: 'Activar con la mano (Alt+G)', camOff: 'Aquí aparecerá tu cámara. Pulsa «Activar con la mano».',
+      toggle: 'Activar con la mano · Alt+G', camOff: 'cámara apagada — pulsa «Activar con la mano»',
       idle: 'Necesitas una cámara web. Ponte a medio metro, con la mano abierta frente a la cámara.',
       active: 'Activo. Cada gesto se ilumina a la derecha.', stopped: 'Desactivado.',
-      boardNote: '✌️ abre una ventana: responde con 👍 o 👎.', now: 'Ahora:',
-      sBook: 'Pasa la página', bookHow: 'Pasa la palma rápido hacia un lado, como pasando la hoja de un libro: hacia tu izquierda = siguiente, hacia tu derecha = anterior.',
-      sKanban: 'Arrastrar y soltar', kanbanHow: 'Apunta a una tarjeta, pellizca (pulgar + índice) y mantén, llévala a otra columna y suelta.',
-      sZoom: 'Zoom con las dos manos', zoomHow: 'Pellizca con las dos manos sobre la imagen y sepáralas para acercar; júntalas para alejar.',
-      s1: 'Clic', clickHow: 'Apunta y pellizca rápido (pulgar + índice).', s2: 'Control deslizante', sliderHow: 'Pellizca sobre el control, mantén y mueve.',
-      s3: 'Desplazarse', scrollHow: 'Cierra el puño sobre la lista y súbelo o bájalo.',
+      boardNote: '✌️ → ventana · 👍 sí · 👎 no', now: '▸',
+      sBook: 'Pasar página', bookHow: '👋 palma de lado ← siguiente · → anterior',
+      sKanban: 'Arrastrar y soltar', kanbanHow: '🤏 pellizca · mantén · mueve · suelta',
+      sZoom: 'Zoom con dos manos', zoomHow: '🙌 pellizca con las dos · separa',
+      s1: 'Clic', clickHow: '🤏 pellizco rápido', s2: 'Control deslizante', sliderHow: '🤏 pellizca · mantén · mueve',
+      s3: 'Desplazarse', scrollHow: '✊ puño · arriba / abajo',
       hits: 'Aciertos', value: 'Valor', item: 'Elemento', useIt: 'Para usarlo en tu sitio:', page: 'Página',
       targets: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'],
       board: {
@@ -225,11 +226,9 @@
   const GC = window.GestureControl;
   let lang = 'en';
   const t = (k) => I18N[lang][k];
-  const status = document.getElementById('status');
   const toggle = document.getElementById('toggle');
   const cam = document.getElementById('cam');
   const now = document.getElementById('now');
-  let state = 'idle';
 
   // ---- Live gesture board (right panel) ----
   const BOARD = [['move', '✋'], ['click', '🤏'], ['drag', '🤏↔️'], ['scroll', '✊↕️'], ['thumbs-up', '👍'], ['thumbs-down', '👎'], ['peace', '✌️'], ['rock', '🤘'], ['call', '🤙'], ['page', '👋'], ['zoom', '🙌']];
@@ -460,14 +459,12 @@
     [...list.children].forEach((d, i) => (d.textContent = `${t('item')} ${i + 1}`));
     countCols();
     renderBook();
-    if (state !== 'error') status.textContent = t(state);
     localStorage.setItem('demo-lang', lang);
   }
   document.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.setLang)));
-  document.addEventListener('gesture-control-start', () => { state = 'active'; status.textContent = t('active'); cam.classList.add('on'); });
-  document.addEventListener('gesture-control-stop', () => { state = 'stopped'; status.textContent = t('stopped'); cam.classList.remove('on'); });
+  document.addEventListener('gesture-control-start', () => cam.classList.add('on'));
   window.addEventListener('gesture-control-stop', () => cam.classList.remove('on'));
-  document.addEventListener('gesture-control-error', (e) => { state = 'error'; status.textContent = e.detail.message; });
+  document.addEventListener('gesture-control-stop', () => cam.classList.remove('on'));
 
   setLang(new URLSearchParams(location.search).get('lang') || localStorage.getItem('demo-lang') || (navigator.language.startsWith('es') ? 'es' : 'en'));
 </script>
