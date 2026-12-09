@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>gesture-cursor · demo</title>
+  <title>gesture-control-web · demo</title>
   <meta name="description" content="Control a web page with your hand in front of the webcam. · Controla una página web con la mano frente a la cámara.">
   <style>
     :root{--fg:#14161a;--muted:#5d6470;--line:#e3e6ea;--bg:#fafbfc;--card:#fff;--accent:#0b9fd4}
@@ -31,7 +31,7 @@
     .knob{position:absolute;top:2px;left:calc(20% - 20px);width:40px;height:40px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
     .list{height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px}
     .list div{padding:14px 16px;border-bottom:1px solid var(--line)}
-    gesture-cursor-toggle{--gesture-button-bg:var(--fg);--gesture-button-color:var(--bg);font-size:17px}
+    gesture-control-toggle{--gesture-button-bg:var(--fg);--gesture-button-color:var(--bg);font-size:17px}
     .muted{color:var(--muted);font-size:14px}
     code{font:13px ui-monospace,monospace;background:color-mix(in srgb,var(--fg) 7%,transparent);padding:2px 5px;border-radius:5px}
     a{color:var(--accent)}
@@ -44,9 +44,9 @@
       <button type="button" data-set-lang="en">EN</button><button type="button" data-set-lang="es">ES</button>
     </div>
   </div>
-  <h1>gesture-cursor</h1>
+  <h1>gesture-control-web</h1>
   <p class="lead" data-i18n="lead"></p>
-  <gesture-cursor-toggle id="toggle"><span data-i18n="toggle"></span></gesture-cursor-toggle>
+  <gesture-control-toggle id="toggle"><span data-i18n="toggle"></span></gesture-control-toggle>
   <p class="muted" id="status"></p>
 
   <div class="how">
@@ -74,13 +74,13 @@
   </section>
 
   <p class="muted">
-    MIT · <a href="https://github.com/jsebastian696/gesture-cursor">GitHub</a> ·
-    <a href="https://www.npmjs.com/package/gesture-cursor">npm</a> ·
-    <span data-i18n="useIt"></span> <code>&lt;gesture-cursor-toggle&gt;&lt;/gesture-cursor-toggle&gt;</code>
+    MIT · <a href="https://github.com/jsebastian696/gesture-control-web">GitHub</a> ·
+    <a href="https://www.npmjs.com/package/gesture-control-web">npm</a> ·
+    <span data-i18n="useIt"></span> <code>&lt;gesture-control-toggle&gt;&lt;/gesture-control-toggle&gt;</code>
   </p>
 </main>
 
-<script src="./gesture-cursor.global.js"></script>
+<script src="./gesture-control.global.js"></script>
 <script>
   const I18N = {
     en: {
@@ -151,9 +151,9 @@
   document.addEventListener('pointermove', (e) => dragging && setFrom(e.clientX));
   document.addEventListener('pointerup', () => (dragging = false));
 
-  document.addEventListener('gesture-cursor-start', () => { state = 'active'; status.textContent = t('active'); });
-  document.addEventListener('gesture-cursor-stop', () => { state = 'stopped'; status.textContent = t('stopped'); });
-  document.addEventListener('gesture-cursor-error', (e) => { state = 'error'; status.textContent = e.detail.message; });
+  document.addEventListener('gesture-control-start', () => { state = 'active'; status.textContent = t('active'); });
+  document.addEventListener('gesture-control-stop', () => { state = 'stopped'; status.textContent = t('stopped'); });
+  document.addEventListener('gesture-control-error', (e) => { state = 'error'; status.textContent = e.detail.message; });
 
   setLang(new URLSearchParams(location.search).get('lang') || localStorage.getItem('demo-lang') || (navigator.language.startsWith('es') ? 'es' : 'en'));
 </script>

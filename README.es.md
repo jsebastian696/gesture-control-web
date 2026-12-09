@@ -1,13 +1,13 @@
-# gesture-cursor
+# gesture-control-web
 
-[![CI](https://github.com/jsebastian696/gesture-cursor/actions/workflows/ci.yml/badge.svg)](https://github.com/jsebastian696/gesture-cursor/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/gesture-cursor.svg)](https://www.npmjs.com/package/gesture-cursor)
+[![CI](https://github.com/jsebastian696/gesture-control-web/actions/workflows/ci.yml/badge.svg)](https://github.com/jsebastian696/gesture-control-web/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/gesture-control-web.svg)](https://www.npmjs.com/package/gesture-control-web)
 [![licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 
 **Controla cualquier página web con la mano** frente a la cámara, sin mouse y sin tocar la pantalla.
 El reconocimiento de manos corre en el navegador con [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker); el video nunca sale del equipo.
 
-**▶ Demo en vivo: [Español](https://jsebastian696.github.io/gesture-cursor/?lang=es) · [English](https://jsebastian696.github.io/gesture-cursor/?lang=en)** · [Read in English](README.md)
+**▶ Demo en vivo: [Español](https://jsebastian696.github.io/gesture-control-web/?lang=es) · [English](https://jsebastian696.github.io/gesture-control-web/?lang=en)** · [Read in English](README.md)
 
 | Gesto | Acción |
 |---|---|
@@ -21,14 +21,14 @@ El reconocimiento de manos corre en el navegador con [MediaPipe](https://ai.goog
 ## Instalación
 
 ```bash
-npm install gesture-cursor
+npm install gesture-control-web
 ```
 
 o, sin compilar nada:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/gesture-cursor/dist/gesture-cursor.global.js"></script>
-<gesture-cursor-toggle lang="es"></gesture-cursor-toggle>
+<script src="https://cdn.jsdelivr.net/npm/gesture-control-web/dist/gesture-control.global.js"></script>
+<gesture-control-toggle lang="es"></gesture-control-toggle>
 ```
 
 Eso es todo: un botón (y **Alt+G**) prende y apaga el cursor. El script pesa ~19 KB. MediaPipe (motor WASM de ~15 MB, comprimido al descargarse) y el modelo de manos (~8 MB) se descargan solo cuando se activa, y el navegador los guarda en caché.
@@ -40,7 +40,7 @@ Eso es todo: un botón (y **Alt+G**) prende y apaga el cursor. El script pesa ~1
 ### El elemento
 
 ```html
-<gesture-cursor-toggle lang="es" hotkey="Ctrl+Shift+G">Manos libres</gesture-cursor-toggle>
+<gesture-control-toggle lang="es" hotkey="Ctrl+Shift+G">Manos libres</gesture-control-toggle>
 ```
 
 | Atributo     | Significado                                   | Por defecto        |
@@ -50,17 +50,17 @@ Eso es todo: un botón (y **Alt+G**) prende y apaga el cursor. El script pesa ~1
 | `no-preview` | oculta la vista previa pequeña de la cámara   | visible            |
 | `accent`     | color del cursor                              | `#2dc8ff`          |
 
-Eventos: `gesture-cursor-start`, `gesture-cursor-stop`, `gesture-cursor-error` (`detail.code`, `detail.message`).
+Eventos: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (`detail.code`, `detail.message`).
 Personalízalo con `--gesture-button-bg`, `--gesture-button-color`, `--gesture-button-active`, `--gesture-preview-width` o `::part(button)`.
 
-Con un bundler: `import 'gesture-cursor/element';`
+Con un bundler: `import 'gesture-control-web/element';`
 
 ### JavaScript
 
 ```ts
-import { startGestureCursor } from 'gesture-cursor';
+import { startGestureControl } from 'gesture-control-web';
 
-const cursor = await startGestureCursor({
+const cursor = await startGestureControl({
   preview: true,
   onAction: (a) => console.log(a.type), // move, click, drag-start, scroll, pause…
 });
@@ -68,19 +68,19 @@ const cursor = await startGestureCursor({
 cursor.stop();
 ```
 
-Cada acción también se emite en `window` como evento `gesture-cursor`. Con `drivePage: false` recibes las acciones sin que se haga clic ni scroll en nada — por ejemplo, para controlar un canvas, un juego o una presentación:
+Cada acción también se emite en `window` como evento `gesture-control`. Con `drivePage: false` recibes las acciones sin que se haga clic ni scroll en nada — por ejemplo, para controlar un canvas, un juego o una presentación:
 
 ```ts
-startGestureCursor({ drivePage: false, onAction: (a) => a.type === 'click' && siguienteDiapositiva() });
+startGestureControl({ drivePage: false, onAction: (a) => a.type === 'click' && siguienteDiapositiva() });
 ```
 
 ### React
 
 ```tsx
-import { useGestureCursor } from 'gesture-cursor/react';
+import { useGestureControl } from 'gesture-control-web/react';
 
 function ManosLibres() {
-  const { toggle, active, loading, error } = useGestureCursor();
+  const { toggle, active, loading, error } = useGestureControl();
   return <button onClick={toggle} disabled={loading}>{active ? 'Detener' : '✋ Manos libres'}</button>;
 }
 ```
@@ -90,7 +90,7 @@ function ManosLibres() {
 `GestureEngine` convierte los puntos de la mano en acciones y no depende del DOM, así que puedes darle puntos de cualquier fuente (MediaPipe en un worker, datos grabados, tests):
 
 ```ts
-import { GestureEngine } from 'gesture-cursor';
+import { GestureEngine } from 'gesture-control-web';
 
 const engine = new GestureEngine({ viewport: () => ({ width: 1920, height: 1080 }) });
 const acciones = engine.update(puntos /* 21 puntos, 0..1 */, performance.now());

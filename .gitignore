@@ -1,7 +1,7 @@
 node_modules/
 dist/
 coverage/
-demo/gesture-cursor.global.js
-demo/gesture-cursor.global.js.map
+demo/gesture-control.global.js
+demo/gesture-control.global.js.map
 *.log
 .DS_Store

@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GestureCursorError, startGestureCursor, type GestureCursor, type GestureCursorErrorCode, type GestureCursorOptions } from './cursor';
+import { GestureControlError, startGestureControl, type GestureControl, type GestureControlErrorCode, type GestureControlOptions } from './cursor';
 
-export interface UseGestureCursorResult {
+export interface UseGestureControlResult {
   start: () => Promise<void>;
   stop: () => void;
   toggle: () => Promise<void>;
   active: boolean;
   loading: boolean;
-  error: GestureCursorErrorCode | null;
+  error: GestureControlErrorCode | null;
 }
 
-/** React hook: `const { toggle, active } = useGestureCursor();` */
-export function useGestureCursor(options: GestureCursorOptions = {}): UseGestureCursorResult {
-  const ref = useRef<GestureCursor | null>(null);
+/** React hook: `const { toggle, active } = useGestureControl();` */
+export function useGestureControl(options: GestureControlOptions = {}): UseGestureControlResult {
+  const ref = useRef<GestureControl | null>(null);
   const optsRef = useRef(options);
   optsRef.current = options;
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<GestureCursorErrorCode | null>(null);
+  const [error, setError] = useState<GestureControlErrorCode | null>(null);
 
   useEffect(() => {
     const onStop = () => setActive(false);
-    window.addEventListener('gesture-cursor-stop', onStop);
+    window.addEventListener('gesture-control-stop', onStop);
     return () => {
-      window.removeEventListener('gesture-cursor-stop', onStop);
+      window.removeEventListener('gesture-control-stop', onStop);
       ref.current?.stop();
     };
   }, []);
@@ -32,10 +32,10 @@ export function useGestureCursor(options: GestureCursorOptions = {}): UseGesture
     setError(null);
     setLoading(true);
     try {
-      ref.current = await startGestureCursor(optsRef.current);
+      ref.current = await startGestureControl(optsRef.current);
       setActive(true);
     } catch (e) {
-      setError(e instanceof GestureCursorError ? e.code : 'unknown');
+      setError(e instanceof GestureControlError ? e.code : 'unknown');
     } finally {
       setLoading(false);
     }

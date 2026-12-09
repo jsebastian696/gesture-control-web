@@ -31,7 +31,7 @@ jobs:
       - run: |
           mkdir -p _site
           cp demo/index.html _site/
-          cp dist/gesture-cursor.global.js dist/gesture-cursor.global.js.map _site/
+          cp dist/gesture-control.global.js dist/gesture-control.global.js.map _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

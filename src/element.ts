@@ -1,4 +1,4 @@
-import { GestureCursorError, startGestureCursor, type GestureCursor } from './cursor';
+import { GestureControlError, startGestureControl, type GestureControl } from './cursor';
 import { messagesFor } from './messages';
 
 const Base = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
@@ -20,17 +20,17 @@ export function parseHotkey(spec: string): (e: KeyboardEvent) => boolean {
 }
 
 /**
- * `<gesture-cursor-toggle>` — a button (and hotkey) that turns the gesture cursor on and off.
+ * `<gesture-control-toggle>` — a button (and hotkey) that turns the gesture cursor on and off.
  *
  * Attributes: `lang`, `hotkey` (default `Alt+G`, `none` to disable), `no-preview`, `accent`.
- * Events: `gesture-cursor-start`, `gesture-cursor-stop`, `gesture-cursor-error` (detail `{ code, message }`).
+ * Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (detail `{ code, message }`).
  */
-export class GestureCursorToggle extends Base {
-  static readonly tag = 'gesture-cursor-toggle';
+export class GestureControlToggle extends Base {
+  static readonly tag = 'gesture-control-toggle';
   static get observedAttributes() {
     return ['lang'];
   }
-  private cursor: GestureCursor | null = null;
+  private cursor: GestureControl | null = null;
   private busy = false;
   private button!: HTMLButtonElement;
   private tip!: HTMLElement;
@@ -66,7 +66,7 @@ export class GestureCursorToggle extends Base {
       this.button.addEventListener('click', () => void this.toggle());
     }
     document.addEventListener('keydown', this.onKey);
-    window.addEventListener('gesture-cursor-stop', this.onStop);
+    window.addEventListener('gesture-control-stop', this.onStop);
     this.render();
   }
 
@@ -76,7 +76,7 @@ export class GestureCursorToggle extends Base {
 
   disconnectedCallback(): void {
     document.removeEventListener('keydown', this.onKey);
-    window.removeEventListener('gesture-cursor-stop', this.onStop);
+    window.removeEventListener('gesture-control-stop', this.onStop);
     this.cursor?.stop();
   }
 
@@ -121,27 +121,27 @@ export class GestureCursorToggle extends Base {
       this.cursor.stop();
       this.cursor = null;
       this.render();
-      this.dispatchEvent(new CustomEvent('gesture-cursor-stop', { bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent('gesture-control-stop', { bubbles: true, composed: true }));
       return;
     }
     this.busy = true;
     this.showTip('');
     this.render();
     try {
-      this.cursor = await startGestureCursor({
+      this.cursor = await startGestureControl({
         preview: !this.hasAttribute('no-preview'),
         accentColor: this.getAttribute('accent') ?? undefined,
       });
       this.showTip(this.t.help, false, 6000);
-      this.dispatchEvent(new CustomEvent('gesture-cursor-start', { bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent('gesture-control-start', { bubbles: true, composed: true }));
     } catch (e) {
-      const code = e instanceof GestureCursorError ? e.code : 'unknown';
+      const code = e instanceof GestureControlError ? e.code : 'unknown';
       const message = this.t.errors[code];
       // Instructions stay visible until the next attempt…
       this.showTip(message, true);
       // …or until the user grants the camera in the browser's site settings.
       if (code === 'blocked' || code === 'not-allowed') this.watchPermission();
-      this.dispatchEvent(new CustomEvent('gesture-cursor-error', { bubbles: true, composed: true, detail: { code: code, message: message } }));
+      this.dispatchEvent(new CustomEvent('gesture-control-error', { bubbles: true, composed: true, detail: { code: code, message: message } }));
     } finally {
       this.busy = false;
       this.render();
@@ -149,12 +149,12 @@ export class GestureCursorToggle extends Base {
   }
 }
 
-if (typeof customElements !== 'undefined' && !customElements.get(GestureCursorToggle.tag)) {
-  customElements.define(GestureCursorToggle.tag, GestureCursorToggle);
+if (typeof customElements !== 'undefined' && !customElements.get(GestureControlToggle.tag)) {
+  customElements.define(GestureControlToggle.tag, GestureControlToggle);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    'gesture-cursor-toggle': GestureCursorToggle;
+    'gesture-control-toggle': GestureControlToggle;
   }
 }

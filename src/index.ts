@@ -1,5 +1,5 @@
-export { startGestureCursor, isCameraSupported, normalizeCameraError, cameraPermission, GestureCursorError, MEDIAPIPE_VERSION, DEFAULT_MODEL, DEFAULT_WASM } from './cursor';
-export type { GestureCursor, GestureCursorOptions, GestureCursorErrorCode } from './cursor';
+export { startGestureControl, isCameraSupported, normalizeCameraError, cameraPermission, GestureControlError, MEDIAPIPE_VERSION, DEFAULT_MODEL, DEFAULT_WASM } from './cursor';
+export type { GestureControl, GestureControlOptions, GestureControlErrorCode } from './cursor';
 export { GestureEngine } from './engine';
 export type { GestureAction, EngineOptions } from './engine';
 export { classifyPose, isExtended, pinchRatio, handScale, distance, PinchDetector } from './gestures';

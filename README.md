@@ -1,13 +1,13 @@
-# gesture-cursor
+# gesture-control-web
 
-[![CI](https://github.com/jsebastian696/gesture-cursor/actions/workflows/ci.yml/badge.svg)](https://github.com/jsebastian696/gesture-cursor/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/gesture-cursor.svg)](https://www.npmjs.com/package/gesture-cursor)
+[![CI](https://github.com/jsebastian696/gesture-control-web/actions/workflows/ci.yml/badge.svg)](https://github.com/jsebastian696/gesture-control-web/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/gesture-control-web.svg)](https://www.npmjs.com/package/gesture-control-web)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Control any web page with your hand** in front of the webcam — no mouse, no touch.
 Hand tracking runs in the browser with [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker); the video never leaves the device.
 
-**▶ Live demo: [English](https://jsebastian696.github.io/gesture-cursor/?lang=en) · [Español](https://jsebastian696.github.io/gesture-cursor/?lang=es)** · [Leer en español](README.es.md)
+**▶ Live demo: [English](https://jsebastian696.github.io/gesture-control-web/?lang=en) · [Español](https://jsebastian696.github.io/gesture-control-web/?lang=es)** · [Leer en español](README.es.md)
 
 | Gesture | Action |
 |---|---|
@@ -21,14 +21,14 @@ Good for touchless kiosks, operating rooms and kitchens, accessibility, presenta
 ## Install
 
 ```bash
-npm install gesture-cursor
+npm install gesture-control-web
 ```
 
 or, without a build step:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/gesture-cursor/dist/gesture-cursor.global.js"></script>
-<gesture-cursor-toggle></gesture-cursor-toggle>
+<script src="https://cdn.jsdelivr.net/npm/gesture-control-web/dist/gesture-control.global.js"></script>
+<gesture-control-toggle></gesture-control-toggle>
 ```
 
 That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~19 KB. MediaPipe (WASM runtime ~15 MB, compressed in transit) and the hand model (~8 MB) download only when it is turned on, and the browser caches them.
@@ -40,7 +40,7 @@ That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~
 ### The element
 
 ```html
-<gesture-cursor-toggle lang="es" hotkey="Ctrl+Shift+G">Hands-free</gesture-cursor-toggle>
+<gesture-control-toggle lang="es" hotkey="Ctrl+Shift+G">Hands-free</gesture-control-toggle>
 ```
 
 | Attribute    | Meaning                                         | Default |
@@ -50,17 +50,17 @@ That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~
 | `no-preview` | hide the small camera preview                   | shown   |
 | `accent`     | cursor color                                    | `#2dc8ff` |
 
-Events: `gesture-cursor-start`, `gesture-cursor-stop`, `gesture-cursor-error` (`detail.code`, `detail.message`).
+Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (`detail.code`, `detail.message`).
 Style with `--gesture-button-bg`, `--gesture-button-color`, `--gesture-button-active`, `--gesture-preview-width` or `::part(button)`.
 
-With a bundler: `import 'gesture-cursor/element';`
+With a bundler: `import 'gesture-control-web/element';`
 
 ### JavaScript
 
 ```ts
-import { startGestureCursor } from 'gesture-cursor';
+import { startGestureControl } from 'gesture-control-web';
 
-const cursor = await startGestureCursor({
+const cursor = await startGestureControl({
   preview: true,
   onAction: (a) => console.log(a.type), // move, click, drag-start, scroll, pause…
 });
@@ -68,19 +68,19 @@ const cursor = await startGestureCursor({
 cursor.stop();
 ```
 
-Every action is also dispatched on `window` as a `gesture-cursor` event. Set `drivePage: false` to receive the actions without clicking or scrolling anything — e.g. to drive a canvas, a game or a slideshow:
+Every action is also dispatched on `window` as a `gesture-control` event. Set `drivePage: false` to receive the actions without clicking or scrolling anything — e.g. to drive a canvas, a game or a slideshow:
 
 ```ts
-startGestureCursor({ drivePage: false, onAction: (a) => a.type === 'click' && nextSlide() });
+startGestureControl({ drivePage: false, onAction: (a) => a.type === 'click' && nextSlide() });
 ```
 
 ### React
 
 ```tsx
-import { useGestureCursor } from 'gesture-cursor/react';
+import { useGestureControl } from 'gesture-control-web/react';
 
 function HandsFree() {
-  const { toggle, active, loading, error } = useGestureCursor();
+  const { toggle, active, loading, error } = useGestureControl();
   return <button onClick={toggle} disabled={loading}>{active ? 'Stop' : '✋ Hands-free'}</button>;
 }
 ```
@@ -90,7 +90,7 @@ function HandsFree() {
 `GestureEngine` turns hand landmarks into actions and has no DOM dependency, so you can feed it landmarks from any source (MediaPipe in a worker, recorded data, tests):
 
 ```ts
-import { GestureEngine } from 'gesture-cursor';
+import { GestureEngine } from 'gesture-control-web';
 
 const engine = new GestureEngine({ viewport: () => ({ width: 1920, height: 1080 }) });
 const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now());

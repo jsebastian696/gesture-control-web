@@ -1,3 +1,3 @@
-// <script> build: window.GestureCursor + <gesture-cursor-toggle>.
+// <script> build: window.GestureControl + <gesture-control-toggle>.
 export * from './index';
-export { GestureCursorToggle, parseHotkey } from './element';
+export { GestureControlToggle, parseHotkey } from './element';

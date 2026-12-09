@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GestureCursorError, normalizeCameraError, startGestureCursor } from '../src';
+import { GestureControlError, normalizeCameraError, startGestureControl } from '../src';
 
 const err = (name: string, message = '') => Object.assign(new Error(message), { name: name });
 
@@ -28,13 +28,13 @@ describe('normalizeCameraError', () => {
   });
 });
 
-describe('startGestureCursor permission errors', () => {
+describe('startGestureControl permission errors', () => {
   async function codeOf(): Promise<string> {
     try {
-      await startGestureCursor();
+      await startGestureControl();
       return 'started';
     } catch (e) {
-      return (e as GestureCursorError).code;
+      return (e as GestureControlError).code;
     }
   }
 

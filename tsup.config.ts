@@ -12,10 +12,10 @@ export default defineConfig([
     define: { __GLOBAL_BUILD__: 'false' },
   },
   {
-    // <script src=".../gesture-cursor.global.js"> → window.GestureCursor
-    entry: { 'gesture-cursor': 'src/global.ts' },
+    // <script src=".../gesture-control.global.js"> → window.GestureControl
+    entry: { 'gesture-control': 'src/global.ts' },
     format: ['iife'],
-    globalName: 'GestureCursor',
+    globalName: 'GestureControl',
     define: { __GLOBAL_BUILD__: 'true' },
     minify: true,
     sourcemap: true,

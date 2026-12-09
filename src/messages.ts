@@ -1,11 +1,11 @@
-import type { GestureCursorErrorCode } from './cursor';
+import type { GestureControlErrorCode } from './cursor';
 
 export interface CursorMessages {
   start: string;
   stop: string;
   loading: string;
   help: string;
-  errors: Record<GestureCursorErrorCode, string>;
+  errors: Record<GestureControlErrorCode, string>;
 }
 
 export const MESSAGES: Record<'es' | 'en' | 'pt', CursorMessages> = {

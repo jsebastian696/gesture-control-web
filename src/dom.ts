@@ -5,7 +5,7 @@
 import type { GestureAction } from './engine';
 import type { Hand } from './gestures';
 
-const OVERLAY_ATTR = 'data-gesture-cursor';
+const OVERLAY_ATTR = 'data-gesture-control';
 
 function eventInit(x: number, y: number, buttons: number): MouseEventInit & PointerEventInit {
   return {

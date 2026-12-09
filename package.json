@@ -1,5 +1,5 @@
 {
-  "name": "gesture-cursor",
+  "name": "gesture-control-web",
   "version": "0.1.0",
   "description": "Control any web page with your hand in front of the webcam: move the cursor, pinch to click, make a fist to scroll. MediaPipe hand tracking in the browser, one tag to add.",
   "keywords": [
@@ -18,25 +18,25 @@
   ],
   "license": "MIT",
   "author": "Juan Sebastian Nieto (https://github.com/jsebastian696)",
-  "homepage": "https://jsebastian696.github.io/gesture-cursor/",
+  "homepage": "https://jsebastian696.github.io/gesture-control-web/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jsebastian696/gesture-cursor.git"
+    "url": "git+https://github.com/jsebastian696/gesture-control-web.git"
   },
   "bugs": {
-    "url": "https://github.com/jsebastian696/gesture-cursor/issues"
+    "url": "https://github.com/jsebastian696/gesture-control-web/issues"
   },
   "type": "module",
   "sideEffects": [
     "./dist/element.js",
     "./dist/element.cjs",
-    "./dist/gesture-cursor.global.js"
+    "./dist/gesture-control.global.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "unpkg": "./dist/gesture-cursor.global.js",
-  "jsdelivr": "./dist/gesture-cursor.global.js",
+  "unpkg": "./dist/gesture-control.global.js",
+  "jsdelivr": "./dist/gesture-control.global.js",
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -59,7 +59,7 @@
     "build": "tsup",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "demo": "npm run build && node -e \"require('fs').cpSync('dist/gesture-cursor.global.js','demo/gesture-cursor.global.js')\" && npx --yes http-server demo -p 5175 -c-1",
+    "demo": "npm run build && node -e \"require('fs').cpSync('dist/gesture-control.global.js','demo/gesture-control.global.js')\" && npx --yes http-server demo -p 5175 -c-1",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

@@ -9,7 +9,7 @@ export const DEFAULT_MODEL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 export const DEFAULT_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
 
-export type GestureCursorErrorCode =
+export type GestureControlErrorCode =
   | 'unsupported'
   | 'insecure-context'
   | 'not-allowed' // the user just clicked "Block" in the browser prompt
@@ -20,16 +20,16 @@ export type GestureCursorErrorCode =
   | 'model-load-failed'
   | 'unknown';
 
-export class GestureCursorError extends Error {
-  readonly code: GestureCursorErrorCode;
-  constructor(code: GestureCursorErrorCode, message?: string) {
+export class GestureControlError extends Error {
+  readonly code: GestureControlErrorCode;
+  constructor(code: GestureControlErrorCode, message?: string) {
     super(message ?? code);
-    this.name = 'GestureCursorError';
+    this.name = 'GestureControlError';
     this.code = code;
   }
 }
 
-export function normalizeCameraError(e: unknown): GestureCursorErrorCode {
+export function normalizeCameraError(e: unknown): GestureControlErrorCode {
   if (typeof window !== 'undefined' && window.isSecureContext === false) return 'insecure-context';
   const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
   const message = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
@@ -59,7 +59,7 @@ export function isCameraSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
-export interface GestureCursorOptions extends Omit<Partial<EngineOptions>, 'viewport'> {
+export interface GestureControlOptions extends Omit<Partial<EngineOptions>, 'viewport'> {
   /** Show a small mirrored camera preview with the tracked hand. Default `true`. */
   preview?: boolean;
   /** Cursor color. Default `#2dc8ff`. */
@@ -78,7 +78,7 @@ export interface GestureCursorOptions extends Omit<Partial<EngineOptions>, 'view
   onAction?: (action: GestureAction) => void;
 }
 
-export interface GestureCursor {
+export interface GestureControl {
   stop(): void;
   pause(): void;
   resume(): void;
@@ -105,7 +105,7 @@ async function importVision(): Promise<Vision> {
   return await import('@mediapipe/tasks-vision');
 }
 
-async function loadLandmarker(o: GestureCursorOptions): Promise<Landmarker> {
+async function loadLandmarker(o: GestureControlOptions): Promise<Landmarker> {
   const { FilesetResolver, HandLandmarker } = await importVision();
   const files = await FilesetResolver.forVisionTasks(o.wasmUrl ?? DEFAULT_WASM);
   const create = (delegate: 'GPU' | 'CPU') =>
@@ -124,24 +124,24 @@ async function loadLandmarker(o: GestureCursorOptions): Promise<Landmarker> {
   }
 }
 
-let current: GestureCursor | null = null;
+let current: GestureControl | null = null;
 
 /**
  * Opens the front camera and lets the user drive the page with one hand.
  * Only one gesture cursor runs at a time.
  *
  * ```ts
- * const cursor = await startGestureCursor();
+ * const cursor = await startGestureControl();
  * // later
  * cursor.stop();
  * ```
  *
- * @throws {GestureCursorError}
+ * @throws {GestureControlError}
  */
-export async function startGestureCursor(options: GestureCursorOptions = {}): Promise<GestureCursor> {
+export async function startGestureControl(options: GestureControlOptions = {}): Promise<GestureControl> {
   current?.stop();
   if (!isCameraSupported()) {
-    throw new GestureCursorError(normalizeCameraError(null) === 'insecure-context' ? 'insecure-context' : 'unsupported');
+    throw new GestureControlError(normalizeCameraError(null) === 'insecure-context' ? 'insecure-context' : 'unsupported');
   }
 
   // If the site is already blocked the browser fails silently, without a prompt:
@@ -156,7 +156,7 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
     });
   } catch (e) {
     const code = normalizeCameraError(e);
-    throw new GestureCursorError(code === 'not-allowed' && before === 'denied' ? 'blocked' : code);
+    throw new GestureControlError(code === 'not-allowed' && before === 'denied' ? 'blocked' : code);
   }
 
   let landmarker: Landmarker;
@@ -164,7 +164,7 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
     landmarker = await loadLandmarker(options);
   } catch (e) {
     stream.getTracks().forEach((t) => t.stop());
-    throw new GestureCursorError('model-load-failed', e instanceof Error ? e.message : undefined);
+    throw new GestureControlError('model-load-failed', e instanceof Error ? e.message : undefined);
   }
 
   const video = document.createElement('video');
@@ -198,7 +198,7 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
     } catch {
       /* never break the loop */
     }
-    window.dispatchEvent(new CustomEvent('gesture-cursor', { detail: action }));
+    window.dispatchEvent(new CustomEvent('gesture-control', { detail: action }));
   };
 
   const loop = () => {
@@ -219,7 +219,7 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
   };
   raf = requestAnimationFrame(loop);
 
-  const controller: GestureCursor = {
+  const controller: GestureControl = {
     get paused() {
       return engine.isPaused;
     },
@@ -245,7 +245,7 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
       }
       overlay.destroy();
       if (current === controller) current = null;
-      window.dispatchEvent(new CustomEvent('gesture-cursor-stop'));
+      window.dispatchEvent(new CustomEvent('gesture-control-stop'));
     },
   };
   current = controller;

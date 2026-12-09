@@ -1,8 +1,8 @@
 # Contributing
 
 ```bash
-git clone https://github.com/jsebastian696/gesture-cursor
-cd gesture-cursor
+git clone https://github.com/jsebastian696/gesture-control-web
+cd gesture-control-web
 npm install
 npm test
 npm run typecheck
