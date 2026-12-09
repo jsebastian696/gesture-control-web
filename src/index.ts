@@ -1,4 +1,4 @@
-export { startGestureCursor, isCameraSupported, normalizeCameraError, GestureCursorError, MEDIAPIPE_VERSION, DEFAULT_MODEL, DEFAULT_WASM } from './cursor';
+export { startGestureCursor, isCameraSupported, normalizeCameraError, cameraPermission, GestureCursorError, MEDIAPIPE_VERSION, DEFAULT_MODEL, DEFAULT_WASM } from './cursor';
 export type { GestureCursor, GestureCursorOptions, GestureCursorErrorCode } from './cursor';
 export { GestureEngine } from './engine';
 export type { GestureAction, EngineOptions } from './engine';

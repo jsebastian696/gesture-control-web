@@ -12,7 +12,9 @@ export const DEFAULT_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-visio
 export type GestureCursorErrorCode =
   | 'unsupported'
   | 'insecure-context'
-  | 'not-allowed'
+  | 'not-allowed' // the user just clicked "Block" in the browser prompt
+  | 'blocked' // the site was blocked before: the browser no longer asks
+  | 'blocked-by-system' // the OS (Windows/macOS privacy settings) denies the camera to the browser
   | 'not-found'
   | 'in-use'
   | 'model-load-failed'
@@ -30,10 +32,27 @@ export class GestureCursorError extends Error {
 export function normalizeCameraError(e: unknown): GestureCursorErrorCode {
   if (typeof window !== 'undefined' && window.isSecureContext === false) return 'insecure-context';
   const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'not-allowed';
+  const message = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    // Chrome: "Permission denied by system" when the OS blocks the camera.
+    return /system/i.test(message) ? 'blocked-by-system' : 'not-allowed';
+  }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'not-found';
   if (name === 'NotReadableError' || name === 'TrackStartError') return 'in-use';
   return 'unknown';
+}
+
+/**
+ * Camera permission for this site, when the browser can tell:
+ * `granted`, `denied` (blocked: no prompt will show), `prompt`, or `unknown`.
+ */
+export async function cameraPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+  try {
+    const status = await navigator.permissions.query({ name: 'camera' as PermissionName });
+    return status.state;
+  } catch {
+    return 'unknown';
+  }
 }
 
 export function isCameraSupported(): boolean {
@@ -125,6 +144,10 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
     throw new GestureCursorError(normalizeCameraError(null) === 'insecure-context' ? 'insecure-context' : 'unsupported');
   }
 
+  // If the site is already blocked the browser fails silently, without a prompt:
+  // tell the user how to unblock it instead of a generic "not allowed".
+  const before = await cameraPermission();
+
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -132,7 +155,8 @@ export async function startGestureCursor(options: GestureCursorOptions = {}): Pr
       audio: false,
     });
   } catch (e) {
-    throw new GestureCursorError(normalizeCameraError(e));
+    const code = normalizeCameraError(e);
+    throw new GestureCursorError(code === 'not-allowed' && before === 'denied' ? 'blocked' : code);
   }
 
   let landmarker: Landmarker;

@@ -101,6 +101,20 @@ export class GestureCursorToggle extends Base {
     if (ms) setTimeout(() => (this.tip.hidden = true), ms);
   }
 
+  private watchPermission(): void {
+    navigator.permissions
+      ?.query({ name: 'camera' as PermissionName })
+      .then((status) => {
+        status.onchange = () => {
+          if (status.state === 'granted') {
+            status.onchange = null;
+            this.showTip('');
+          }
+        };
+      })
+      .catch(() => undefined);
+  }
+
   async toggle(): Promise<void> {
     if (this.busy) return;
     if (this.cursor?.running) {
@@ -111,6 +125,7 @@ export class GestureCursorToggle extends Base {
       return;
     }
     this.busy = true;
+    this.showTip('');
     this.render();
     try {
       this.cursor = await startGestureCursor({
@@ -122,7 +137,10 @@ export class GestureCursorToggle extends Base {
     } catch (e) {
       const code = e instanceof GestureCursorError ? e.code : 'unknown';
       const message = this.t.errors[code];
-      this.showTip(message, true, 6000);
+      // Instructions stay visible until the next attempt…
+      this.showTip(message, true);
+      // …or until the user grants the camera in the browser's site settings.
+      if (code === 'blocked' || code === 'not-allowed') this.watchPermission();
       this.dispatchEvent(new CustomEvent('gesture-cursor-error', { bubbles: true, composed: true, detail: { code: code, message: message } }));
     } finally {
       this.busy = false;
