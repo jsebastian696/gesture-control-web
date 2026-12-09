@@ -15,12 +15,12 @@ const AUTO_SPIN = 0.18;
 
 const TEXT = {
   en: {
-    title: '3D lab', models: ['Quantum knot', 'Ringed planet', 'Glass crystal'], close: 'Exit',
+    title: '3D lab', models: ['Chess knight', 'Quantum knot', 'Glass crystal'], close: 'Exit',
     legend: ['🤏 rotate', '🙌 zoom', '✊ move', '👋 next model', '✌️ reset', '👍 auto-spin', '🤘 colours', '👎 exit'],
     mouse: 'mouse: drag · wheel · right-drag',
   },
   es: {
-    title: 'Laboratorio 3D', models: ['Nudo cuántico', 'Planeta con anillos', 'Cristal'], close: 'Salir',
+    title: 'Laboratorio 3D', models: ['Caballo de ajedrez', 'Nudo cuántico', 'Cristal'], close: 'Salir',
     legend: ['🤏 girar', '🙌 zoom', '✊ mover', '👋 otro modelo', '✌️ reiniciar', '👍 auto-giro', '🤘 colores', '👎 salir'],
     mouse: 'mouse: arrastrar · rueda · clic derecho',
   },
@@ -74,47 +74,62 @@ function knotModel() {
   return group;
 }
 
-function planetModel() {
+function knightModel() {
   const group = new THREE.Group();
-  const geo = new THREE.SphereGeometry(1.05, 96, 64);
-  const colors = [];
-  const c = new THREE.Color();
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const band = Math.sin(y * 9 + Math.sin(p.getX(i) * 3) * 1.4) * 0.5 + 0.5;
-    c.setHSL(0.58 + band * 0.12, 0.65, 0.35 + band * 0.25);
-    colors.push(c.r, c.g, c.b);
+  const body = new THREE.MeshPhysicalMaterial({ color: 0x15181f, metalness: 0.25, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.6, sheenColor: new THREE.Color(0x3a4a5a) });
+
+  // Turned base (lathe profile: radius, height)
+  const profile = [
+    [0, -0.95], [0.95, -0.95], [0.99, -0.88], [0.93, -0.8], [0.86, -0.74], [0.9, -0.64], [0.74, -0.54],
+    [0.64, -0.38], [0.6, -0.22], [0.68, -0.14], [0.66, -0.06], [0.58, 0], [0, 0],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const base = new THREE.Mesh(new THREE.LatheGeometry(profile, 128), body);
+
+  // Head: a horse profile (snout to the left), extruded with rounded edges
+  const v = (x, y) => new THREE.Vector2(x, y);
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.52, 0.02);
+  shape.lineTo(0.56, 0.02);
+  shape.splineThru([v(0.66, 0.5), v(0.6, 1.05), v(0.46, 1.5), v(0.32, 1.82)]);
+  shape.lineTo(0.24, 2.1); // ear
+  shape.lineTo(0.08, 1.84);
+  shape.splineThru([v(-0.2, 1.74), v(-0.5, 1.52), v(-0.7, 1.24)]);
+  shape.lineTo(-0.74, 1.08);
+  shape.splineThru([v(-0.62, 0.97), v(-0.44, 0.97)]); // mouth
+  shape.splineThru([v(-0.28, 0.9), v(-0.13, 0.74), v(-0.2, 0.52), v(-0.4, 0.3), v(-0.52, 0.02)]); // throat and chest
+  const headGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.44, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.07, bevelSegments: 8, curveSegments: 64,
+  });
+  headGeo.translate(0, 0, -0.22);
+  const head = new THREE.Mesh(headGeo, body);
+
+  // Mane: a row of small ridges along the back of the neck
+  const mane = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const tt = i / 6;
+    const ridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.22, 6, 12), body);
+    ridge.position.set(0.6 - tt * 0.3 + Math.sin(tt * 3) * 0.05, 0.45 + tt * 1.3, 0);
+    ridge.rotation.z = -0.5 - tt * 0.5;
+    mane.add(ridge);
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const planet = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 }));
-  const atmo = new THREE.Mesh(
-    new THREE.SphereGeometry(1.16, 64, 48),
-    new THREE.MeshBasicMaterial({ color: 0x5fb8ff, transparent: true, opacity: 0.18, side: THREE.BackSide, blending: THREE.AdditiveBlending }),
-  );
-  const ringGeo = new THREE.RingGeometry(1.5, 2.45, 160, 1);
-  const rc = [];
-  const rp = ringGeo.attributes.position;
-  for (let i = 0; i < rp.count; i++) {
-    const r = Math.hypot(rp.getX(i), rp.getY(i));
-    const s = 0.5 + 0.5 * Math.sin(r * 26);
-    c.setHSL(0.12, 0.7, 0.45 + s * 0.3);
-    rc.push(c.r, c.g, c.b);
-  }
-  ringGeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85, roughness: 0.7 }));
-  ring.rotation.x = Math.PI / 2.4;
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 32, 24), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.9, emissive: 0x222222 }));
-  const orbit = new THREE.Group();
-  moon.position.set(2.9, 0.2, 0);
-  orbit.add(moon);
-  orbit.rotation.z = 0.25;
-  group.add(planet, atmo, ring, orbit);
-  group.userData.spin = (dt) => {
-    planet.rotation.y += dt * 0.12;
-    orbit.rotation.y += dt * 0.3;
-  };
-  group.userData.tint = atmo.material;
+
+  // Glowing eyes and a lime ring around the foot
+  const glow = new THREE.MeshStandardMaterial({ color: 0x0a0c10, emissive: 0xc6f432, emissiveIntensity: 1.6 });
+  const eyeGeo = new THREE.SphereGeometry(0.055, 20, 16);
+  const eyeL = new THREE.Mesh(eyeGeo, glow);
+  const eyeR = new THREE.Mesh(eyeGeo, glow);
+  eyeL.position.set(-0.24, 1.5, 0.33);
+  eyeR.position.set(-0.24, 1.5, -0.33);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.025, 16, 160), glow);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = -0.9;
+
+  const piece = new THREE.Group();
+  piece.add(base, head, mane, eyeL, eyeR, rim);
+  piece.position.y = -0.55;
+  piece.scale.setScalar(0.95);
+  group.add(piece);
+  group.userData.tint = glow;
   return group;
 }
 
@@ -196,7 +211,7 @@ export function openLab(opts = {}) {
   composer.addPass(new OutputPass());
 
   // ---- Models ----
-  const builders = [knotModel, planetModel, crystalModel];
+  const builders = [knightModel, knotModel, crystalModel];
   const holder = new THREE.Group();
   scene.add(holder);
   let index = 0;
@@ -219,12 +234,12 @@ export function openLab(opts = {}) {
   showModel(0);
 
   // ---- Interaction state (targets are eased towards) ----
-  const target = { rx: 0.2, ry: 0, scale: 1, x: 0, y: 0 };
+  const target = { rx: 0.12, ry: 0.5, scale: 1, x: 0, y: 0 };
   const cur = { ...target };
   let auto = true;
   let hue = 0;
   function reset() {
-    Object.assign(target, { rx: 0.2, ry: 0, scale: 1, x: 0, y: 0 });
+    Object.assign(target, { rx: 0.12, ry: 0.5, scale: 1, x: 0, y: 0 });
   }
   const clampScale = (s) => Math.min(3.2, Math.max(0.35, s));
 
