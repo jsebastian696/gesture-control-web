@@ -3,6 +3,8 @@
 ## 0.2.0 — 2026-12-09
 
 - **Page turn:** the sideways palm sweep (`swipe-left` / `swipe-right`) is now reliable: it follows the palm centre in camera space, tolerates blurred fingers while moving fast, works near the frame edges and ignores the hand coming back. Defaults: 18 % of the camera width within 400 ms.
+- **Pinch vs fist:** a pinch with the other fingers curled was read as a fist and scrolled the page. A pinch is now its own pose (index forward, touching the thumb), and a fist must be steady for 150 ms (`fistHoldMs`) before it scrolls.
+- **Slower scroll:** `scrollSpeed` default 1.6 → 1.1 (about 30 % slower).
 - **`previewTarget` / `preview-target`:** put the camera view inside your own layout (e.g. a sticky sidebar) instead of floating in a corner.
 - Demo: two-column layout with the camera and a live gesture board always visible, a book to page through, kanban drag and drop, two-hand zoom.
 

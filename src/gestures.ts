@@ -51,6 +51,7 @@ export function pinchRatio(hand: Hand): number {
 }
 
 export type Pose =
+  | 'pinch' // 🤏 thumb and index touching, index not folded (other fingers may be curled)
   | 'open' // ✋ all fingers out
   | 'fist' // ✊
   | 'point' // ☝️ index only
@@ -83,8 +84,25 @@ export function thumbDirection(hand: Hand): Thumb {
   return 'side';
 }
 
+/**
+ * How far the index fingertip is from its knuckle, relative to hand size.
+ * ~1 straight, ~0.5 bent forward (as in a pinch), ~0.2 folded into the palm (fist).
+ */
+export function indexReach(hand: Hand): number {
+  return distance(hand[INDEX_TIP]!, hand[INDEX_MCP]!) / handScale(hand);
+}
+
+/**
+ * A pinch: thumb and index tips touching while the index stays forward. People
+ * curl the other fingers when they pinch, which used to look like a fist.
+ */
+export function isPinchPose(hand: Hand, threshold = 0.35): boolean {
+  return pinchRatio(hand) < threshold && indexReach(hand) > 0.4;
+}
+
 /** Coarse pose from which fingers are extended and where the thumb points. */
 export function classifyPose(hand: Hand): Pose {
+  if (isPinchPose(hand)) return 'pinch';
   const idx = isExtended(hand, 'index');
   const mid = isExtended(hand, 'middle');
   const ring = isExtended(hand, 'ring');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GestureEngine, OneEuroFilter, PinchDetector, classifyPose, mapToViewport, pinchRatio } from '../src';
-import { CALL, FIST, OPEN, PEACE, POINT, ROCK, THUMBS_UP, makeHand, upsideDown } from './hands';
+import { CALL, FIST, OPEN, PEACE, PINCH_CURLED, POINT, ROCK, THUMBS_UP, makeHand, upsideDown } from './hands';
 
 const viewport = () => ({ width: 1000, height: 800 });
 const engine = (o = {}) => new GestureEngine({ viewport, smoothing: { minCutoff: 1000, beta: 0 }, ...o });
@@ -28,6 +28,32 @@ describe('classifyPose', () => {
   });
   it('does not depend on where the hand is', () => {
     expect(classifyPose(makeHand({ ...OPEN, at: { x: 0.2, y: 0.3 } }))).toBe('open');
+  });
+});
+
+describe('pinch vs fist', () => {
+  it('a pinch with the other fingers curled is a pinch, not a fist', () => {
+    expect(classifyPose(makeHand(PINCH_CURLED))).toBe('pinch');
+    expect(classifyPose(makeHand(FIST))).toBe('fist');
+  });
+
+  it('pinching with curled fingers clicks and never scrolls', () => {
+    const e = engine();
+    e.update(makeHand(OPEN), 0);
+    const all: string[] = [];
+    for (let i = 1; i <= 6; i++) all.push(...types(e.update(makeHand({ ...PINCH_CURLED, at: { x: 0.5, y: 0.5 - i * 0.01 } }), i * 30)));
+    all.push(...types(e.update(makeHand(OPEN), 220)));
+    expect(all).toContain('press');
+    expect(all).not.toContain('scroll');
+  });
+
+  it('pinch, hold and move with curled fingers drags (kanban card)', () => {
+    const e = engine();
+    e.update(makeHand(OPEN), 0);
+    e.update(makeHand(PINCH_CURLED), 30);
+    const moved = types(e.update(makeHand({ ...PINCH_CURLED, at: { x: 0.35, y: 0.5 } }), 80));
+    expect(moved).toEqual(['drag-start', 'drag-move']);
+    expect(types(e.update(makeHand({ ...OPEN, at: { x: 0.35, y: 0.5 } }), 120))).toContain('drag-end');
   });
 });
 
@@ -116,10 +142,12 @@ describe('GestureEngine', () => {
     expect(types(e.update(null, 620))).toEqual(['drag-end', 'hand-lost']);
   });
 
-  it('moving a closed fist scrolls like grabbing the page', () => {
+  it('moving a closed fist scrolls like grabbing the page (after holding it a moment)', () => {
     const e = engine();
     e.update(makeHand({ ...FIST, at: { x: 0.5, y: 0.6 } }), 0);
-    const up = e.update(makeHand({ ...FIST, at: { x: 0.5, y: 0.5 } }), 16);
+    expect(types(e.update(makeHand({ ...FIST, at: { x: 0.5, y: 0.55 } }), 60))).not.toContain('scroll'); // not steady yet
+    e.update(makeHand({ ...FIST, at: { x: 0.5, y: 0.6 } }), 160);
+    const up = e.update(makeHand({ ...FIST, at: { x: 0.5, y: 0.5 } }), 200);
     const scroll = up.find((a) => a.type === 'scroll') as { dy: number } | undefined;
     expect(scroll).toBeDefined();
     expect(scroll!.dy).toBeGreaterThan(0); // hand up → page scrolls down

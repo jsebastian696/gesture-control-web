@@ -5,7 +5,8 @@ import type { Hand, Point } from '../src/gestures';
  * Wrist at the bottom, fingers pointing up. `at` moves the whole hand.
  */
 export function makeHand(opts: {
-  index?: boolean;
+  /** `bent`: curled forward towards the thumb, as in a pinch (not straight, not folded into the palm). */
+  index?: boolean | 'bent';
   middle?: boolean;
   ring?: boolean;
   pinky?: boolean;
@@ -21,7 +22,7 @@ export function makeHand(opts: {
   pts[0] = p(0.5, 0.8); // wrist
 
   // Fingers: x position per finger, MCP at y=0.6
-  const fingers: Array<[number, boolean | undefined, number]> = [
+  const fingers: Array<[number, boolean | 'bent' | undefined, number]> = [
     [0.44, opts.index, 5],
     [0.5, opts.middle, 9],
     [0.56, opts.ring, 13],
@@ -30,7 +31,10 @@ export function makeHand(opts: {
   for (const [x, extended, base] of fingers) {
     pts[base] = p(x, 0.6); // MCP
     pts[base + 1] = p(x, 0.5); // PIP
-    if (extended) {
+    if (base === 5 && opts.index === 'bent') {
+      pts[base + 2] = p(x + 0.02, 0.47);
+      pts[base + 3] = p(x + 0.03, 0.5); // tip forward, about as far from the wrist as the middle joint
+    } else if (extended) {
       pts[base + 2] = p(x, 0.42);
       pts[base + 3] = p(x, 0.35); // tip far from the wrist
     } else {
@@ -65,3 +69,5 @@ export const ROCK = { index: true, pinky: true };
 export const CALL = { pinky: true, thumb: 'side' as const };
 export const THUMBS_UP = { thumb: 'up' as const };
 export const POINT = { index: true };
+/** A real pinch: index bent to meet the thumb, the other fingers curled. */
+export const PINCH_CURLED = { index: 'bent' as const, pinch: true };

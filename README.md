@@ -144,7 +144,8 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 | `lang` | page language | `es`, `en`, `pt` for the notices |
 | `margin` | `0.15` | ignore this fraction of the camera frame at each side, so screen corners are easy to reach |
 | `clickMaxMs` / `dragMinPx` | `450` / `28` | when a pinch becomes a drag |
-| `scrollSpeed` | `1.6` | fist-scroll multiplier |
+| `scrollSpeed` | `1.1` | fist-scroll multiplier |
+| `fistHoldMs` | `150` | a fist must be steady this long before it scrolls |
 | `gestureHoldMs` | `350` | how long to hold 👍 👎 ✌️ 🤘 🤙 |
 | `swipeDistance` / `swipeMs` | `0.18` / `400` | a page turn moves the palm 18 % of the camera width within 400 ms |
 | `pinchPress` / `pinchRelease` | `0.3` / `0.45` | pinch thresholds relative to hand size (hysteresis avoids flicker) |
@@ -160,7 +161,8 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 4. A pinch freezes the cursor for precision; releasing quickly clicks where you pinched.
 5. Clicks, drags and hover are synthetic `pointer*` / `mouse*` events plus `element.click()` and focus (also inside web components).
 6. Held poses fire once; two hands pinching switch to zoom and never click.
-7. A page turn follows the palm centre (not the fingers, which blur when moving fast) and ignores the hand coming back right after.
+7. A pinch is recognised by the index staying forward to meet the thumb, so curling the other fingers never turns it into a fist (scroll).
+8. A page turn follows the palm centre (not the fingers, which blur when moving fast) and ignores the hand coming back right after.
 
 ### Limitations
 

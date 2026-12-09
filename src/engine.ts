@@ -47,8 +47,10 @@ export interface EngineOptions {
   swipeDistance?: number;
   /** …within this time (ms). Default 350. */
   swipeMs?: number;
-  /** Scroll speed multiplier for the ✊ grab-and-move gesture. Default 1.6. */
+  /** Scroll speed multiplier for the ✊ grab-and-move gesture. Default 1.1. */
   scrollSpeed?: number;
+  /** A fist must be held this long (ms) before it scrolls, so pinching never scrolls by mistake. Default 150. */
+  fistHoldMs?: number;
   /** Pinch thresholds relative to hand size. Defaults 0.3 / 0.45. */
   pinchPress?: number;
   pinchRelease?: number;
@@ -79,6 +81,7 @@ export class GestureEngine {
   private pressAt: { x: number; y: number; t: number } | null = null;
   private dragging = false;
   private lastFist: { x: number; y: number } | null = null;
+  private fistSince: number | null = null;
   private cursor = { x: 0, y: 0 };
   private zoom: { startDist: number; scale: number; x: number; y: number } | null = null;
   /** After a zoom, a hand that is still pinching must open before it can click again. */
@@ -94,7 +97,8 @@ export class GestureEngine {
       gestureHoldMs: 350,
       swipeDistance: 0.18,
       swipeMs: 400,
-      scrollSpeed: 1.6,
+      scrollSpeed: 1.1,
+      fistHoldMs: 150,
       pinchPress: 0.3,
       pinchRelease: 0.45,
       ...options,
@@ -183,16 +187,21 @@ export class GestureEngine {
       return out;
     }
 
-    // ✊ grab and move → scroll (a fist also brings the thumb close to the index: never a pinch)
+    // ✊ grab and move → scroll, only once the fist has been steady for a moment
+    // (a pinch never scrolls: it is its own pose, and an active pinch blocks this).
     if (pose === 'fist' && !this.pinch.active) {
-      if (this.lastFist) {
-        const dy = (this.lastFist.y - this.cursor.y) * this.o.scrollSpeed;
-        const dx = (this.lastFist.x - this.cursor.x) * this.o.scrollSpeed;
-        if (Math.abs(dy) >= 1 || Math.abs(dx) >= 1) out.push({ type: 'scroll', dx: dx, dy: dy });
+      this.fistSince ??= t;
+      if (t - this.fistSince >= this.o.fistHoldMs) {
+        if (this.lastFist) {
+          const dy = (this.lastFist.y - this.cursor.y) * this.o.scrollSpeed;
+          const dx = (this.lastFist.x - this.cursor.x) * this.o.scrollSpeed;
+          if (Math.abs(dy) >= 1 || Math.abs(dx) >= 1) out.push({ type: 'scroll', dx: dx, dy: dy });
+        }
+        this.lastFist = { ...this.cursor };
       }
-      this.lastFist = { ...this.cursor };
       return out;
     }
+    this.fistSince = null;
     this.lastFist = null;
 
     // After a zoom, wait until the hand opens before pinching again (no stray click).
@@ -327,6 +336,7 @@ export class GestureEngine {
     this.pressAt = null;
     this.dragging = false;
     this.lastFist = null;
+    this.fistSince = null;
     this.hold = null;
     this.trail = [];
     this.lastRaw = null;
