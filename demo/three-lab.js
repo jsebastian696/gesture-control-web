@@ -8,6 +8,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+// Sensitivity (radians per pixel of hand / mouse movement, and radians per second of auto-spin).
+const ROTATE_HAND = 0.0035;
+const ROTATE_MOUSE = 0.005;
+const AUTO_SPIN = 0.18;
+
 const TEXT = {
   en: {
     title: '3D lab', models: ['Quantum knot', 'Ringed planet', 'Glass crystal'], close: 'Exit',
@@ -106,8 +111,8 @@ function planetModel() {
   orbit.rotation.z = 0.25;
   group.add(planet, atmo, ring, orbit);
   group.userData.spin = (dt) => {
-    planet.rotation.y += dt * 0.25;
-    orbit.rotation.y += dt * 0.6;
+    planet.rotation.y += dt * 0.12;
+    orbit.rotation.y += dt * 0.3;
   };
   group.userData.tint = atmo.material;
   return group;
@@ -129,7 +134,7 @@ function crystalModel() {
   }
   group.add(shell, core, shards);
   group.userData.spin = (dt, t) => {
-    shards.rotation.y += dt * 0.7;
+    shards.rotation.y += dt * 0.3;
     core.scale.setScalar(1 + Math.sin(t * 3) * 0.08);
   };
   group.userData.tint = core.material;
@@ -238,8 +243,8 @@ export function openLab(opts = {}) {
         break;
       case 'drag-move':
         if (dragFrom) {
-          target.ry += (a.x - dragFrom.x) * 0.012;
-          target.rx += (a.y - dragFrom.y) * 0.012;
+          target.ry += (a.x - dragFrom.x) * ROTATE_HAND;
+          target.rx += (a.y - dragFrom.y) * ROTATE_HAND;
           dragFrom = { x: a.x, y: a.y };
         }
         break;
@@ -288,8 +293,8 @@ export function openLab(opts = {}) {
       target.x = Math.max(-3, Math.min(3, target.x + dx * 0.006));
       target.y = Math.max(-2, Math.min(2, target.y - dy * 0.006));
     } else {
-      target.ry += dx * 0.01;
-      target.rx += dy * 0.01;
+      target.ry += dx * ROTATE_MOUSE;
+      target.rx += dy * ROTATE_MOUSE;
     }
     mouse.x = e.clientX;
     mouse.y = e.clientY;
@@ -330,18 +335,18 @@ export function openLab(opts = {}) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
     const time = clock.elapsedTime;
-    if (auto) target.ry += dt * 0.45;
+    if (auto) target.ry += dt * AUTO_SPIN;
     const k = 1 - Math.pow(0.0015, dt); // smooth easing, frame-rate independent
     for (const key of Object.keys(cur)) cur[key] += (target[key] - cur[key]) * k;
     swap = Math.min(1, swap + dt * 2.4);
     const pop = 1 - Math.pow(1 - swap, 3);
-    holder.rotation.set(cur.rx, cur.ry + (1 - pop) * 2.2, 0);
+    holder.rotation.set(cur.rx, cur.ry + (1 - pop) * 0.9, 0);
     holder.position.set(cur.x, cur.y + Math.sin(time * 1.2) * 0.06, 0);
     holder.scale.setScalar(cur.scale * (0.25 + 0.75 * pop));
     model.userData.spin?.(dt, time);
     const tint = model.userData.tint;
     if (tint && hue) (tint.emissive && tint.emissiveIntensity >= 1 ? tint.emissive : tint.color).setHSL((0.22 + hue) % 1, 0.85, 0.55);
-    stars.rotation.y += dt * 0.01;
+    stars.rotation.y += dt * 0.005;
     floor.material.opacity = 0.14 + Math.sin(time * 2) * 0.06;
     composer.render();
   }
