@@ -1,16 +1,20 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gesture-cursor · demo</title>
-  <meta name="description" content="Controla una página web con la mano frente a la cámara: mueve, pellizca para hacer clic, cierra el puño para desplazarte.">
+  <meta name="description" content="Control a web page with your hand in front of the webcam. · Controla una página web con la mano frente a la cámara.">
   <style>
     :root{--fg:#14161a;--muted:#5d6470;--line:#e3e6ea;--bg:#fafbfc;--card:#fff;--accent:#0b9fd4}
     @media (prefers-color-scheme:dark){:root{--fg:#eef0f3;--muted:#9aa3ae;--line:#2a2f36;--bg:#0f1115;--card:#171a20;--accent:#2dc8ff}}
     *{box-sizing:border-box}
     body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
-    main{max-width:960px;margin:0 auto;padding:48px 20px 120px}
+    main{max-width:960px;margin:0 auto;padding:40px 20px 120px}
+    .top{display:flex;justify-content:flex-end;margin-bottom:8px}
+    .langs{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+    .langs button{font:600 13px system-ui;padding:6px 12px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+    .langs button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
     h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 10px}
     .lead{color:var(--muted);margin:0 0 22px;max-width:62ch}
     .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:26px 0}
@@ -35,58 +39,104 @@
 </head>
 <body>
 <main>
+  <div class="top">
+    <div class="langs" role="group" aria-label="Language / Idioma">
+      <button type="button" data-set-lang="en">EN</button><button type="button" data-set-lang="es">ES</button>
+    </div>
+  </div>
   <h1>gesture-cursor</h1>
-  <p class="lead">
-    Controla esta página con la mano frente a la cámara, sin tocar el mouse.
-    El reconocimiento de manos corre en tu navegador con MediaPipe: el video nunca sale de tu equipo.
-  </p>
-  <gesture-cursor-toggle lang="es">Activar con la mano (Alt+G)</gesture-cursor-toggle>
-  <p class="muted" id="status">Necesitas una cámara web. Ponte a medio metro, con la mano abierta frente a la cámara.</p>
+  <p class="lead" data-i18n="lead"></p>
+  <gesture-cursor-toggle id="toggle"><span data-i18n="toggle"></span></gesture-cursor-toggle>
+  <p class="muted" id="status"></p>
 
   <div class="how">
-    <div><b>✋</b>Mueve la mano para mover el cursor</div>
-    <div><b>🤏</b>Junta pulgar e índice para hacer clic; mantén y mueve para arrastrar</div>
-    <div><b>✊</b>Cierra el puño y súbelo o bájalo para desplazarte</div>
-    <div><b>✌️</b>Sostén la V un segundo para pausar o reanudar</div>
+    <div><b>✋</b><span data-i18n="hMove"></span></div>
+    <div><b>🤏</b><span data-i18n="hPinch"></span></div>
+    <div><b>✊</b><span data-i18n="hFist"></span></div>
+    <div><b>✌️</b><span data-i18n="hPeace"></span></div>
   </div>
 
   <section>
-    <h2>1 · Haz clic con un pellizco</h2>
+    <h2 data-i18n="s1"></h2>
     <div class="targets" id="targets"></div>
-    <p class="muted" id="hits">Aciertos: 0</p>
+    <p class="muted"><span data-i18n="hits"></span>: <span id="hits">0</span></p>
   </section>
 
   <section>
-    <h2>2 · Arrastra el control</h2>
+    <h2 data-i18n="s2"></h2>
     <div class="slider" id="slider"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
-    <p class="muted">Valor: <span id="rangeValue">20</span></p>
+    <p class="muted"><span data-i18n="value"></span>: <span id="rangeValue">20</span></p>
   </section>
 
   <section>
-    <h2>3 · Desplázate con el puño</h2>
+    <h2 data-i18n="s3"></h2>
     <div class="list" id="list"></div>
   </section>
 
   <p class="muted">
     MIT · <a href="https://github.com/jsebastian696/gesture-cursor">GitHub</a> ·
     <a href="https://www.npmjs.com/package/gesture-cursor">npm</a> ·
-    Para usarlo en tu sitio: <code>&lt;gesture-cursor-toggle&gt;&lt;/gesture-cursor-toggle&gt;</code>
+    <span data-i18n="useIt"></span> <code>&lt;gesture-cursor-toggle&gt;&lt;/gesture-cursor-toggle&gt;</code>
   </p>
 </main>
 
 <script src="./gesture-cursor.global.js"></script>
 <script>
+  const I18N = {
+    en: {
+      lead: 'Control this page with your hand in front of the camera, no mouse needed. Hand tracking runs in your browser with MediaPipe: the video never leaves your computer.',
+      toggle: 'Use my hand (Alt+G)',
+      idle: 'You need a webcam. Sit about half a meter away and show an open hand to the camera.',
+      active: 'On. Move your hand in front of the camera.', stopped: 'Off.',
+      hMove: 'Move your hand to move the cursor', hPinch: 'Pinch thumb and index to click; hold and move to drag',
+      hFist: 'Close your fist and move it up or down to scroll', hPeace: 'Hold the V for a second to pause or resume',
+      s1: '1 · Click with a pinch', s2: '2 · Drag the slider', s3: '3 · Scroll with your fist',
+      hits: 'Hits', value: 'Value', item: 'Item', useIt: 'Add it to your site:',
+      targets: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
+    },
+    es: {
+      lead: 'Controla esta página con la mano frente a la cámara, sin tocar el mouse. El reconocimiento de manos corre en tu navegador con MediaPipe: el video nunca sale de tu equipo.',
+      toggle: 'Activar con la mano (Alt+G)',
+      idle: 'Necesitas una cámara web. Ponte a medio metro, con la mano abierta frente a la cámara.',
+      active: 'Activo. Mueve la mano frente a la cámara.', stopped: 'Desactivado.',
+      hMove: 'Mueve la mano para mover el cursor', hPinch: 'Junta pulgar e índice para hacer clic; mantén y mueve para arrastrar',
+      hFist: 'Cierra el puño y súbelo o bájalo para desplazarte', hPeace: 'Sostén la V un segundo para pausar o reanudar',
+      s1: '1 · Haz clic con un pellizco', s2: '2 · Arrastra el control', s3: '3 · Desplázate con el puño',
+      hits: 'Aciertos', value: 'Valor', item: 'Elemento', useIt: 'Para usarlo en tu sitio:',
+      targets: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'],
+    },
+  };
+  let lang = 'en';
+  const t = (k) => I18N[lang][k];
+  const status = document.getElementById('status');
+  let state = 'idle';
+
   const targets = document.getElementById('targets');
   let hits = 0;
-  ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'].forEach((label) => {
+  for (let i = 0; i < 6; i++) {
     const b = document.createElement('button');
-    b.textContent = label;
     b.addEventListener('click', () => {
       b.classList.toggle('hit');
-      document.getElementById('hits').textContent = 'Aciertos: ' + ++hits;
+      document.getElementById('hits').textContent = ++hits;
     });
     targets.append(b);
-  });
+  }
+  const list = document.getElementById('list');
+  for (let i = 1; i <= 40; i++) list.append(document.createElement('div'));
+
+  function setLang(next) {
+    lang = I18N[next] ? next : 'en';
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => (el.innerHTML = t(el.dataset.i18n)));
+    document.querySelectorAll('[data-set-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
+    document.getElementById('toggle').setAttribute('lang', lang);
+    [...targets.children].forEach((b, i) => (b.textContent = t('targets')[i]));
+    [...list.children].forEach((d, i) => (d.textContent = `${t('item')} ${i + 1}`));
+    if (state !== 'error') status.textContent = t(state);
+    localStorage.setItem('demo-lang', lang);
+  }
+  document.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.setLang)));
+
   // A pointer-driven slider: works with the mouse, touch and the gesture cursor.
   const slider = document.getElementById('slider');
   let dragging = false;
@@ -100,16 +150,12 @@
   slider.addEventListener('pointerdown', (e) => { dragging = true; setFrom(e.clientX); });
   document.addEventListener('pointermove', (e) => dragging && setFrom(e.clientX));
   document.addEventListener('pointerup', () => (dragging = false));
-  const list = document.getElementById('list');
-  for (let i = 1; i <= 40; i++) {
-    const d = document.createElement('div');
-    d.textContent = 'Elemento ' + i;
-    list.append(d);
-  }
-  const status = document.getElementById('status');
-  document.addEventListener('gesture-cursor-start', () => (status.textContent = 'Activo. Mueve la mano frente a la cámara.'));
-  document.addEventListener('gesture-cursor-stop', () => (status.textContent = 'Desactivado.'));
-  document.addEventListener('gesture-cursor-error', (e) => (status.textContent = e.detail.message));
+
+  document.addEventListener('gesture-cursor-start', () => { state = 'active'; status.textContent = t('active'); });
+  document.addEventListener('gesture-cursor-stop', () => { state = 'stopped'; status.textContent = t('stopped'); });
+  document.addEventListener('gesture-cursor-error', (e) => { state = 'error'; status.textContent = e.detail.message; });
+
+  setLang(new URLSearchParams(location.search).get('lang') || localStorage.getItem('demo-lang') || (navigator.language.startsWith('es') ? 'es' : 'en'));
 </script>
 </body>
 </html>

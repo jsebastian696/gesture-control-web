@@ -36,3 +36,14 @@ describe('<gesture-cursor-toggle>', () => {
     expect(el.shadowRoot!.querySelector('.tip')!.textContent).toBe('Your browser cannot use the camera.');
   });
 });
+
+describe('<gesture-cursor-toggle> language', () => {
+  it('re-labels itself when lang changes', () => {
+    document.body.innerHTML = '<gesture-cursor-toggle lang="en"></gesture-cursor-toggle>';
+    const el = document.querySelector('gesture-cursor-toggle') as GestureCursorToggle;
+    const button = el.shadowRoot!.querySelector('button')!;
+    expect(button.getAttribute('aria-label')).toBe('Turn on gesture control');
+    el.setAttribute('lang', 'es');
+    expect(button.getAttribute('aria-label')).toBe('Activar control por gestos');
+  });
+});

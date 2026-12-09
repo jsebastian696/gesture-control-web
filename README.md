@@ -7,7 +7,7 @@
 **Control any web page with your hand** in front of the webcam — no mouse, no touch.
 Hand tracking runs in the browser with [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker); the video never leaves the device.
 
-**[▶ Live demo](https://jsebastian696.github.io/gesture-cursor/)** · [Español](#español)
+**[▶ Live demo](https://jsebastian696.github.io/gesture-cursor/?lang=en)** · [Leer en español](README.es.md)
 
 | Gesture | Action |
 |---|---|
@@ -127,15 +127,3 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 
 [MIT](LICENSE) © Juan Sebastian Nieto
 
----
-
-## Español
-
-**Controla cualquier página web con la mano** frente a la cámara: mueve la mano para mover el cursor, **junta pulgar e índice** para hacer clic (mantén para arrastrar), **cierra el puño** y muévelo para desplazarte, y sostén **✌️** para pausar. Todo corre en el navegador; el video no sale del equipo.
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/gesture-cursor/dist/gesture-cursor.global.js"></script>
-<gesture-cursor-toggle lang="es">Manos libres</gesture-cursor-toggle>
-```
-
-Útil para kioscos sin contacto, quirófanos y cocinas, accesibilidad y presentaciones. Se activa también con **Alt+G**.

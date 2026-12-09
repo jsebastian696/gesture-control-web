@@ -27,6 +27,9 @@ export function parseHotkey(spec: string): (e: KeyboardEvent) => boolean {
  */
 export class GestureCursorToggle extends Base {
   static readonly tag = 'gesture-cursor-toggle';
+  static get observedAttributes() {
+    return ['lang'];
+  }
   private cursor: GestureCursor | null = null;
   private busy = false;
   private button!: HTMLButtonElement;
@@ -65,6 +68,10 @@ export class GestureCursorToggle extends Base {
     document.addEventListener('keydown', this.onKey);
     window.addEventListener('gesture-cursor-stop', this.onStop);
     this.render();
+  }
+
+  attributeChangedCallback(): void {
+    if (this.button) this.render();
   }
 
   disconnectedCallback(): void {
