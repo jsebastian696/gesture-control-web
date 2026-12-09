@@ -7,7 +7,7 @@
 **Controla cualquier página web con la mano** frente a la cámara, sin mouse y sin tocar la pantalla.
 El reconocimiento de manos corre en el navegador con [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker); el video nunca sale del equipo.
 
-**[▶ Demo en vivo](https://jsebastian696.github.io/gesture-cursor/?lang=es)** · [English](README.md)
+**▶ Demo en vivo: [Español](https://jsebastian696.github.io/gesture-cursor/?lang=es) · [English](https://jsebastian696.github.io/gesture-cursor/?lang=en)** · [Read in English](README.md)
 
 | Gesto | Acción |
 |---|---|

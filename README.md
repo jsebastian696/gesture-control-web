@@ -7,7 +7,7 @@
 **Control any web page with your hand** in front of the webcam — no mouse, no touch.
 Hand tracking runs in the browser with [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker); the video never leaves the device.
 
-**[▶ Live demo](https://jsebastian696.github.io/gesture-cursor/?lang=en)** · [Leer en español](README.es.md)
+**▶ Live demo: [English](https://jsebastian696.github.io/gesture-cursor/?lang=en) · [Español](https://jsebastian696.github.io/gesture-cursor/?lang=es)** · [Leer en español](README.es.md)
 
 | Gesture | Action |
 |---|---|
