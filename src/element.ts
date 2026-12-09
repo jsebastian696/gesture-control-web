@@ -1,4 +1,5 @@
 import { GestureControlError, startGestureControl, type GestureControl } from './cursor';
+import type { PreviewSize } from './dom';
 import { messagesFor } from './messages';
 
 const Base = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
@@ -22,13 +23,13 @@ export function parseHotkey(spec: string): (e: KeyboardEvent) => boolean {
 /**
  * `<gesture-control-toggle>` — a button (and hotkey) that turns the gesture cursor on and off.
  *
- * Attributes: `lang`, `hotkey` (default `Alt+G`, `none` to disable), `no-preview`, `accent`.
+ * Attributes: `lang`, `hotkey` (default `Alt+G`, `none` to disable), `preview` (`small` | `large` | `none`), `accent`.
  * Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (detail `{ code, message }`).
  */
 export class GestureControlToggle extends Base {
   static readonly tag = 'gesture-control-toggle';
   static get observedAttributes() {
-    return ['lang'];
+    return ['lang', 'preview'];
   }
   private cursor: GestureControl | null = null;
   private busy = false;
@@ -70,8 +71,20 @@ export class GestureControlToggle extends Base {
     this.render();
   }
 
-  attributeChangedCallback(): void {
+  attributeChangedCallback(name: string): void {
+    if (name === 'preview' && this.cursor?.running) this.cursor.setPreview(this.previewSize());
     if (this.button) this.render();
+  }
+
+  private previewSize(): PreviewSize {
+    const p = this.getAttribute('preview');
+    if (p === 'large' || p === 'none' || p === 'small') return p;
+    return this.hasAttribute('no-preview') ? 'none' : 'small';
+  }
+
+  /** The running controller, if any (to pause it, change the preview…). */
+  get controller(): GestureControl | null {
+    return this.cursor?.running ? this.cursor : null;
   }
 
   disconnectedCallback(): void {
@@ -129,7 +142,8 @@ export class GestureControlToggle extends Base {
     this.render();
     try {
       this.cursor = await startGestureControl({
-        preview: !this.hasAttribute('no-preview'),
+        preview: this.previewSize(),
+        lang: this.getAttribute('lang') ?? undefined,
         accentColor: this.getAttribute('accent') ?? undefined,
       });
       this.showTip(this.t.help, false, 6000);

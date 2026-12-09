@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GestureEngine, OneEuroFilter, PinchDetector, classifyPose, mapToViewport, pinchRatio } from '../src';
-import { FIST, OPEN, PEACE, POINT, makeHand } from './hands';
+import { CALL, FIST, OPEN, PEACE, POINT, ROCK, THUMBS_UP, makeHand, upsideDown } from './hands';
 
 const viewport = () => ({ width: 1000, height: 800 });
 const engine = (o = {}) => new GestureEngine({ viewport, smoothing: { minCutoff: 1000, beta: 0 }, ...o });
@@ -12,9 +12,19 @@ describe('classifyPose', () => {
     [FIST, 'fist'],
     [PEACE, 'peace'],
     [POINT, 'point'],
+    [ROCK, 'rock'],
+    [CALL, 'call'],
+    [THUMBS_UP, 'thumbs-up'],
     [{ index: true, middle: true, ring: true }, 'other'],
   ])('%j → %s', (fingers, pose) => {
     expect(classifyPose(makeHand(fingers))).toBe(pose);
+  });
+  it('thumbs down is a thumbs up turned upside down', () => {
+    expect(classifyPose(upsideDown(makeHand(THUMBS_UP)))).toBe('thumbs-down');
+  });
+  it('a folded thumb is a fist, not a thumbs up', () => {
+    expect(classifyPose(makeHand({ thumb: 'folded' }))).toBe('fist');
+    expect(classifyPose(makeHand({ thumb: 'side' }))).toBe('fist');
   });
   it('does not depend on where the hand is', () => {
     expect(classifyPose(makeHand({ ...OPEN, at: { x: 0.2, y: 0.3 } }))).toBe('open');
@@ -122,16 +132,102 @@ describe('GestureEngine', () => {
     expect(types(a)).not.toContain('press');
   });
 
-  it('holding peace toggles pause, and paused hands do not click', () => {
-    const e = engine({ pauseHoldMs: 500 });
-    e.update(makeHand(PEACE), 0);
-    expect(types(e.update(makeHand(PEACE), 300))).not.toContain('pause');
-    expect(types(e.update(makeHand(PEACE), 520))).toContain('pause');
-    expect(types(e.update(makeHand(PEACE), 1200))).not.toContain('resume'); // fires once per hold
-    expect(e.isPaused).toBe(true);
-    expect(types(e.update(makeHand({ ...OPEN, pinch: true }), 1300))).toEqual(['move']);
-    e.update(makeHand(OPEN), 1400);
-    e.update(makeHand(PEACE), 1500);
-    expect(types(e.update(makeHand(PEACE), 2100))).toContain('resume');
+  it.each([
+    [PEACE, 'peace'],
+    [THUMBS_UP, 'thumbs-up'],
+    [ROCK, 'rock'],
+    [CALL, 'call'],
+  ] as const)('holding %j fires "%s" once', (fingers, name) => {
+    const e = engine({ gestureHoldMs: 300 });
+    const gestures = (a: Array<{ type: string; name?: string }>) => a.filter((x) => x.type === 'gesture').map((x) => x.name);
+    expect(gestures(e.update(makeHand(fingers), 0))).toEqual([]);
+    expect(gestures(e.update(makeHand(fingers), 200))).toEqual([]);
+    expect(gestures(e.update(makeHand(fingers), 320))).toEqual([name]);
+    expect(gestures(e.update(makeHand(fingers), 900))).toEqual([]); // once per hold
+    e.update(makeHand(OPEN), 950);
+    e.update(makeHand(fingers), 1000);
+    expect(gestures(e.update(makeHand(fingers), 1400))).toEqual([name]); // again after letting go
+  });
+
+  it('thumbs down fires on an upside-down thumbs up', () => {
+    const e = engine({ gestureHoldMs: 100 });
+    e.update(upsideDown(makeHand(THUMBS_UP)), 0);
+    expect(e.update(upsideDown(makeHand(THUMBS_UP)), 150)).toContainEqual(expect.objectContaining({ type: 'gesture', name: 'thumbs-down' }));
+  });
+
+  it('a thumbs up never scrolls or clicks', () => {
+    const e = engine();
+    e.update(makeHand({ ...THUMBS_UP, at: { x: 0.5, y: 0.6 } }), 0);
+    const a = e.update(makeHand({ ...THUMBS_UP, at: { x: 0.5, y: 0.4 } }), 16);
+    expect(types(a)).not.toContain('scroll');
+    expect(types(a)).not.toContain('press');
+  });
+
+  it('a fast sweep of the open hand is a swipe (mirrored like a selfie)', () => {
+    const e = engine();
+    const g = (a: Array<{ type: string; name?: string }>) => a.filter((x) => x.type === 'gesture').map((x) => x.name);
+    e.update(makeHand({ ...OPEN, at: { x: 0.7, y: 0.5 } }), 0);
+    e.update(makeHand({ ...OPEN, at: { x: 0.55, y: 0.5 } }), 100);
+    // Camera x going down = the user's hand moving to their right = screen right.
+    expect(g(e.update(makeHand({ ...OPEN, at: { x: 0.4, y: 0.5 } }), 200))).toEqual(['swipe-right']);
+    e.update(makeHand({ ...OPEN, at: { x: 0.4, y: 0.5 } }), 1200);
+    e.update(makeHand({ ...OPEN, at: { x: 0.55, y: 0.5 } }), 1300);
+    expect(g(e.update(makeHand({ ...OPEN, at: { x: 0.7, y: 0.5 } }), 1400))).toEqual(['swipe-left']);
+  });
+
+  it('a slow move is not a swipe', () => {
+    const e = engine();
+    const all: string[] = [];
+    for (let i = 0; i <= 10; i++) {
+      for (const a of e.update(makeHand({ ...OPEN, at: { x: 0.7 - i * 0.03, y: 0.5 } }), i * 200)) all.push(a.type);
+    }
+    expect(all).not.toContain('gesture');
+  });
+
+  it('paused: gestures still fire but nothing is clicked', () => {
+    const e = engine({ gestureHoldMs: 100 });
+    e.setPaused(true);
+    e.update(makeHand(OPEN), 0);
+    expect(types(e.update(makeHand({ ...OPEN, pinch: true }), 16))).toEqual(['move']);
+    e.update(makeHand(THUMBS_UP), 50);
+    expect(types(e.update(makeHand(THUMBS_UP), 200))).toContain('gesture');
+  });
+});
+
+describe('two-hand zoom', () => {
+  const g = (a: Array<{ type: string }>) => a.map((x) => x.type);
+  const left = (x: number, pinch = true) => makeHand({ ...OPEN, pinch: pinch, at: { x: x, y: 0.5 } });
+
+  it('pinching with both hands and spreading them zooms in', () => {
+    const e = engine();
+    expect(g(e.update([left(0.55), left(0.45)], 0))).toEqual(['hand-found', 'zoom-start']);
+    const spread = e.update([left(0.65), left(0.35)], 50);
+    const z = spread.find((a) => a.type === 'zoom') as { scale: number };
+    expect(z.scale).toBeGreaterThan(1.5);
+    const closer = e.update([left(0.57), left(0.43)], 100).find((a) => a.type === 'zoom') as { scale: number };
+    expect(closer.scale).toBeLessThan(z.scale);
+    expect(g(e.update([left(0.57, false), left(0.43, false)], 150))).toContain('zoom-end');
+  });
+
+  it('a zoom never ends in a click, even if one hand keeps pinching', () => {
+    const e = engine();
+    e.update(left(0.5, false), 0);
+    e.update(left(0.5), 16); // one-hand pinch starts…
+    e.update([left(0.55), left(0.45)], 32); // …then the second hand joins: zoom
+    e.update([left(0.6), left(0.4)], 64);
+    // The hand that kept pinching opens: that must not click.
+    const after = [...e.update(left(0.6), 96), ...e.update(left(0.6), 112), ...e.update(left(0.6, false), 128)];
+    expect(g(after)).not.toContain('click');
+    expect(g(after)).not.toContain('press');
+    // A new pinch afterwards is a normal click again.
+    e.update(left(0.6), 160);
+    expect(g(e.update(left(0.6, false), 200))).toContain('click');
+  });
+
+  it('two hands that are not both pinching drive the cursor normally', () => {
+    const e = engine();
+    const a = e.update([left(0.55, false), left(0.45)], 0);
+    expect(g(a)).not.toContain('zoom-start');
+    expect(g(a)).toContain('hand-found');
   });
 });

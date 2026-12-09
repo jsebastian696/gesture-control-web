@@ -1,5 +1,18 @@
 import { OneEuroFilter, mapToViewport } from './filter';
-import { INDEX_MCP, PinchDetector, classifyPose, type Hand, type Pose } from './gestures';
+import { INDEX_MCP, INDEX_TIP, THUMB_TIP, PinchDetector, classifyPose, pinchRatio, type Hand, type Pose } from './gestures';
+
+/** Named gestures the engine reports with a `gesture` action. */
+export type GestureName =
+  | 'thumbs-up'
+  | 'thumbs-down'
+  | 'peace'
+  | 'rock'
+  | 'call'
+  | 'swipe-left'
+  | 'swipe-right';
+
+/** Poses that fire a `gesture` action when held. */
+export const HOLD_GESTURES: readonly Pose[] = ['thumbs-up', 'thumbs-down', 'peace', 'rock', 'call'];
 
 /** What the engine asks the page to do. Coordinates are viewport pixels. */
 export type GestureAction =
@@ -12,8 +25,10 @@ export type GestureAction =
   | { type: 'drag-move'; x: number; y: number }
   | { type: 'drag-end'; x: number; y: number }
   | { type: 'scroll'; dx: number; dy: number }
-  | { type: 'pause' }
-  | { type: 'resume' };
+  | { type: 'gesture'; name: GestureName; x: number; y: number }
+  | { type: 'zoom-start'; x: number; y: number }
+  | { type: 'zoom'; scale: number; x: number; y: number }
+  | { type: 'zoom-end'; scale: number; x: number; y: number };
 
 export interface EngineOptions {
   /** Viewport size, read every frame. */
@@ -26,8 +41,12 @@ export interface EngineOptions {
   clickMaxMs?: number;
   /** Moving more than this (px) while pinching starts a drag. Default 28. */
   dragMinPx?: number;
-  /** Hold the ✌️ pose this long (ms) to pause / resume. Default 800. */
-  pauseHoldMs?: number;
+  /** Hold 👍 👎 ✌️ 🤘 🤙 this long (ms) to fire the gesture (once per hold). Default 350. */
+  gestureHoldMs?: number;
+  /** A swipe must cross this fraction of the screen width… Default 0.3. */
+  swipeDistance?: number;
+  /** …within this time (ms). Default 350. */
+  swipeMs?: number;
   /** Scroll speed multiplier for the ✊ grab-and-move gesture. Default 1.6. */
   scrollSpeed?: number;
   /** Pinch thresholds relative to hand size. Defaults 0.3 / 0.45. */
@@ -38,12 +57,14 @@ export interface EngineOptions {
 }
 
 /**
- * Turns hand landmarks (one hand per frame) into cursor actions:
+ * Turns hand landmarks (one hand per frame) into actions:
  *
  * - move the hand → `move`
- * - pinch thumb + index → `click` (quick) or `drag-start` / `drag-move` / `drag-end` (hold or move)
- * - close the fist and move it up/down → `scroll` (grab the page)
- * - hold ✌️ → `pause` / `resume`
+ * - pinch thumb + index → `click` (quick) or `drag-start` / `drag-move` / `drag-end`
+ * - close the fist and move it → `scroll` (grab the page)
+ * - hold 👍 👎 ✌️ 🤘 🤙 → `gesture` (once per hold)
+ * - a fast horizontal sweep of the open hand → `gesture` `swipe-left` / `swipe-right`
+ * - pinch with both hands and spread / close them → `zoom-start` / `zoom` / `zoom-end`
  */
 export class GestureEngine {
   private readonly o: Required<Omit<EngineOptions, 'smoothing'>>;
@@ -52,12 +73,17 @@ export class GestureEngine {
   private readonly pinch: PinchDetector;
   private hadHand = false;
   private paused = false;
-  private peaceSince: number | null = null;
-  private peaceFired = false;
+  private hold: { pose: Pose; since: number; fired: boolean } | null = null;
+  private trail: Array<{ t: number; x: number; y: number }> = [];
+  private lastSwipe = -Infinity;
   private pressAt: { x: number; y: number; t: number } | null = null;
   private dragging = false;
   private lastFist: { x: number; y: number } | null = null;
   private cursor = { x: 0, y: 0 };
+  private zoom: { startDist: number; scale: number; x: number; y: number } | null = null;
+  /** After a zoom, a hand that is still pinching must open before it can click again. */
+  private waitRelease = false;
+  private lastRaw: { x: number; y: number } | null = null;
 
   constructor(options: EngineOptions) {
     this.o = {
@@ -65,7 +91,9 @@ export class GestureEngine {
       margin: 0.15,
       clickMaxMs: 450,
       dragMinPx: 28,
-      pauseHoldMs: 800,
+      gestureHoldMs: 350,
+      swipeDistance: 0.3,
+      swipeMs: 350,
       scrollSpeed: 1.6,
       pinchPress: 0.3,
       pinchRelease: 0.45,
@@ -77,8 +105,13 @@ export class GestureEngine {
     this.pinch = new PinchDetector(this.o.pinchPress, this.o.pinchRelease);
   }
 
+  /** Paused: the cursor still moves and gestures are still reported, but nothing is clicked, dragged or scrolled. */
   get isPaused(): boolean {
     return this.paused;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
   }
 
   /** Current cursor position (viewport px). */
@@ -86,16 +119,33 @@ export class GestureEngine {
     return { ...this.cursor };
   }
 
-  setPaused(paused: boolean): void {
-    this.paused = paused;
-  }
-
-  /** Feeds one frame. `hand` is null when no hand is visible. `t` in ms. */
-  update(hand: Hand | null, t: number): GestureAction[] {
+  /**
+   * Feeds one frame: the visible hands (one `Hand`, an array of hands, or null). `t` in ms.
+   * With two hands, both pinching → zoom; otherwise the hand nearest to the cursor drives it.
+   */
+  update(input: Hand | readonly Hand[] | null, t: number): GestureAction[] {
     const out: GestureAction[] = [];
+    const hands = toHands(input);
+    const vp = this.o.viewport();
+
+    // Two hands pinching → zoom
+    if (hands.length >= 2 && this.updateZoom(hands[0]!, hands[1]!, vp, out)) {
+      if (!this.hadHand) {
+        this.hadHand = true;
+        out.unshift({ type: 'hand-found' });
+      }
+      return out;
+    }
+    if (this.zoom) {
+      out.push({ type: 'zoom-end', scale: this.zoom.scale, x: this.zoom.x, y: this.zoom.y });
+      this.zoom = null;
+      this.waitRelease = true;
+    }
+    const hand = this.pickPrimary(hands, vp);
 
     if (!hand) {
       if (this.hadHand) {
+        this.zoom = null;
         if (this.pinch.active && this.dragging) out.push({ type: 'drag-end', ...this.cursor });
         this.pinch.update(null);
         this.resetHandState();
@@ -109,24 +159,39 @@ export class GestureEngine {
     }
 
     const pose = classifyPose(hand);
-    const raw = mapToViewport(hand[INDEX_MCP]!, this.o.viewport(), { mirror: this.o.mirror, margin: this.o.margin });
+    const raw = mapToViewport(hand[INDEX_MCP]!, vp, { mirror: this.o.mirror, margin: this.o.margin });
+    this.lastRaw = raw;
     this.cursor = { x: this.fx.filter(raw.x, t), y: this.fy.filter(raw.y, t) };
 
-    // ✌️ held → pause / resume
-    if (pose === 'peace' && !this.pinch.active) {
-      this.peaceSince ??= t;
-      if (!this.peaceFired && t - this.peaceSince >= this.o.pauseHoldMs) {
-        this.peaceFired = true;
-        this.paused = !this.paused;
-        out.push({ type: this.paused ? 'pause' : 'resume' });
+    // Held poses → named gestures (never in the middle of a pinch)
+    if (HOLD_GESTURES.includes(pose) && !this.pinch.active) {
+      if (!this.hold || this.hold.pose !== pose) this.hold = { pose: pose, since: t, fired: false };
+      if (!this.hold.fired && t - this.hold.since >= this.o.gestureHoldMs) {
+        this.hold.fired = true;
+        out.push({ type: 'gesture', name: pose as GestureName, ...this.cursor });
       }
     } else {
-      this.peaceSince = null;
-      this.peaceFired = false;
+      this.hold = null;
+    }
+
+    // Swipes: a fast horizontal sweep with the hand open
+    if (pose === 'open' && !this.pinch.active) {
+      this.trail.push({ t: t, x: raw.x / (vp.width || 1), y: raw.y / (vp.height || 1) });
+      while (this.trail.length && t - this.trail[0]!.t > this.o.swipeMs) this.trail.shift();
+      const first = this.trail[0]!;
+      const dx = raw.x / (vp.width || 1) - first.x;
+      const dy = raw.y / (vp.height || 1) - first.y;
+      if (Math.abs(dx) >= this.o.swipeDistance && Math.abs(dy) < Math.abs(dx) * 0.6 && t - this.lastSwipe > 700) {
+        this.lastSwipe = t;
+        this.trail = [];
+        out.push({ type: 'gesture', name: dx > 0 ? 'swipe-right' : 'swipe-left', ...this.cursor });
+      }
+    } else {
+      this.trail = [];
     }
 
     if (this.paused) {
-      out.push({ type: 'move', ...this.cursor, pose });
+      out.push({ type: 'move', ...this.cursor, pose: pose });
       return out;
     }
 
@@ -142,7 +207,15 @@ export class GestureEngine {
     }
     this.lastFist = null;
 
-    const ev = this.pinch.update(hand);
+    // After a zoom, wait until the hand opens before pinching again (no stray click).
+    if (this.waitRelease) {
+      if (pinchRatio(hand) > this.o.pinchRelease) this.waitRelease = false;
+      out.push({ type: 'move', ...this.cursor, pose: pose });
+      return out;
+    }
+
+    // Thumbs and the other held poses never pinch.
+    const ev = HOLD_GESTURES.includes(pose) && !this.pinch.active ? null : this.pinch.update(hand);
     if (ev === 'down') {
       this.pressAt = { ...this.cursor, t: t };
       this.dragging = false;
@@ -154,7 +227,7 @@ export class GestureEngine {
       else out.push({ type: 'click', x: this.pressAt.x, y: this.pressAt.y });
       this.pressAt = null;
       this.dragging = false;
-      out.push({ type: 'move', ...this.cursor, pose });
+      out.push({ type: 'move', ...this.cursor, pose: pose });
       return out;
     }
     if (this.pinch.active && this.pressAt) {
@@ -168,8 +241,58 @@ export class GestureEngine {
       return out;
     }
 
-    out.push({ type: 'move', ...this.cursor, pose });
+    out.push({ type: 'move', ...this.cursor, pose: pose });
     return out;
+  }
+
+  /** Handles the two-hand zoom. Returns true while zooming (the frame is consumed). */
+  private updateZoom(a: Hand, b: Hand, vp: { width: number; height: number }, out: GestureAction[]): boolean {
+    const ra = pinchRatio(a);
+    const rb = pinchRatio(b);
+    const pinching = this.zoom ? ra < this.o.pinchRelease && rb < this.o.pinchRelease : ra < this.o.pinchPress && rb < this.o.pinchPress;
+    if (!pinching) return false;
+    const opts = { mirror: this.o.mirror, margin: this.o.margin };
+    const pa = mapToViewport(midpoint(a[THUMB_TIP]!, a[INDEX_TIP]!), vp, opts);
+    const pb = mapToViewport(midpoint(b[THUMB_TIP]!, b[INDEX_TIP]!), vp, opts);
+    const dist = Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+    const x = (pa.x + pb.x) / 2;
+    const y = (pa.y + pb.y) / 2;
+    if (!this.zoom) {
+      // A one-hand pinch in progress becomes part of the zoom: never a click.
+      if (this.pressAt && this.dragging) out.push({ type: 'drag-end', ...this.cursor });
+      this.pressAt = null;
+      this.dragging = false;
+      this.pinch.update(null);
+      this.hold = null;
+      this.trail = [];
+      this.zoom = { startDist: dist, scale: 1, x: x, y: y };
+      out.push({ type: 'zoom-start', x: x, y: y });
+      return true;
+    }
+    const scale = dist / this.zoom.startDist;
+    if (Math.abs(scale - this.zoom.scale) > 0.005) {
+      this.zoom.scale = scale;
+      this.zoom.x = x;
+      this.zoom.y = y;
+      out.push({ type: 'zoom', scale: scale, x: x, y: y });
+    }
+    return true;
+  }
+
+  /** With several hands, follow the one closest to where the cursor was. */
+  private pickPrimary(hands: Hand[], vp: { width: number; height: number }): Hand | null {
+    if (hands.length <= 1 || !this.lastRaw) return hands[0] ?? null;
+    let best = hands[0]!;
+    let bestD = Infinity;
+    for (const h of hands) {
+      const p = mapToViewport(h[INDEX_MCP]!, vp, { mirror: this.o.mirror, margin: this.o.margin });
+      const d = Math.hypot(p.x - this.lastRaw.x, p.y - this.lastRaw.y);
+      if (d < bestD) {
+        bestD = d;
+        best = h;
+      }
+    }
+    return best;
   }
 
   private resetHandState(): void {
@@ -177,9 +300,22 @@ export class GestureEngine {
     this.pressAt = null;
     this.dragging = false;
     this.lastFist = null;
-    this.peaceSince = null;
-    this.peaceFired = false;
+    this.hold = null;
+    this.trail = [];
+    this.lastRaw = null;
+    this.waitRelease = false;
     this.fx.reset();
     this.fy.reset();
   }
+}
+
+function midpoint(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function toHands(input: Hand | readonly Hand[] | null): Hand[] {
+  if (!input || input.length === 0) return [];
+  const first = input[0] as unknown;
+  if (first && typeof first === 'object' && 'x' in (first as object)) return [input as Hand];
+  return [...(input as readonly Hand[])];
 }

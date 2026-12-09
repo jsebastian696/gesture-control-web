@@ -14,6 +14,8 @@ export interface Point {
 export type Hand = readonly Point[];
 
 export const WRIST = 0;
+export const THUMB_MCP = 2;
+export const THUMB_IP = 3;
 export const THUMB_TIP = 4;
 export const INDEX_MCP = 5;
 export const INDEX_TIP = 8;
@@ -48,19 +50,57 @@ export function pinchRatio(hand: Hand): number {
   return distance(hand[THUMB_TIP]!, hand[INDEX_TIP]!) / handScale(hand);
 }
 
-export type Pose = 'open' | 'fist' | 'point' | 'peace' | 'other';
+export type Pose =
+  | 'open' // ✋ all fingers out
+  | 'fist' // ✊
+  | 'point' // ☝️ index only
+  | 'peace' // ✌️ index + middle
+  | 'thumbs-up' // 👍
+  | 'thumbs-down' // 👎
+  | 'rock' // 🤘 index + pinky
+  | 'call' // 🤙 thumb + pinky
+  | 'other';
 
-/** Coarse pose from which fingers are extended (thumb ignored: it is unreliable from the front). */
+export type Thumb = 'up' | 'down' | 'side' | 'folded';
+
+/**
+ * Where the thumb points. "Folded" when its tip stays close to the palm, as in a fist;
+ * otherwise up / down / side from the knuckle-to-tip direction.
+ */
+export function thumbDirection(hand: Hand): Thumb {
+  const scale = handScale(hand);
+  const tip = hand[THUMB_TIP]!;
+  const out =
+    distance(tip, hand[INDEX_MCP]!) / scale > 0.75 &&
+    distance(tip, hand[WRIST]!) > distance(hand[THUMB_IP]!, hand[WRIST]!);
+  if (!out) return 'folded';
+  const base = hand[THUMB_MCP]!;
+  const dx = tip.x - base.x;
+  const dy = tip.y - base.y;
+  const len = Math.hypot(dx, dy) || 1e-6;
+  if (dy / len < -0.6) return 'up'; // image y grows downwards
+  if (dy / len > 0.6) return 'down';
+  return 'side';
+}
+
+/** Coarse pose from which fingers are extended and where the thumb points. */
 export function classifyPose(hand: Hand): Pose {
   const idx = isExtended(hand, 'index');
   const mid = isExtended(hand, 'middle');
   const ring = isExtended(hand, 'ring');
   const pinky = isExtended(hand, 'pinky');
   const count = [idx, mid, ring, pinky].filter(Boolean).length;
-  if (count === 0) return 'fist';
+  if (count === 0) {
+    const thumb = thumbDirection(hand);
+    if (thumb === 'up') return 'thumbs-up';
+    if (thumb === 'down') return 'thumbs-down';
+    return 'fist';
+  }
   if (count === 4) return 'open';
   if (idx && !mid && !ring && !pinky) return 'point';
   if (idx && mid && !ring && !pinky) return 'peace';
+  if (idx && pinky && !mid && !ring) return 'rock';
+  if (pinky && !idx && !mid && !ring && thumbDirection(hand) !== 'folded') return 'call';
   return 'other';
 }
 

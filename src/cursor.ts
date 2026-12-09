@@ -1,4 +1,5 @@
-import { PageDriver, Overlay } from './dom';
+import { PageDriver, Overlay, type PreviewSize } from './dom';
+import { GESTURE_EMOJI, messagesFor } from './messages';
 import { GestureEngine, type EngineOptions, type GestureAction } from './engine';
 import type { Hand } from './gestures';
 
@@ -60,8 +61,17 @@ export function isCameraSupported(): boolean {
 }
 
 export interface GestureControlOptions extends Omit<Partial<EngineOptions>, 'viewport'> {
-  /** Show a small mirrored camera preview with the tracked hand. Default `true`. */
-  preview?: boolean;
+  /**
+   * Mirrored camera view with the tracked hand: `small` (default), `large`
+   * (great for recording a demo) or `none`. `true` / `false` work too.
+   */
+  preview?: boolean | PreviewSize;
+  /** Show a big "👍 Thumbs up" notice when a gesture is recognized. Default `true`. */
+  hud?: boolean;
+  /** Language of the notices: `es`, `en`, `pt`. Default: the page language. */
+  lang?: string;
+  /** Hands to track. `2` (default) enables the two-hand zoom; `1` is a bit lighter. */
+  numHands?: 1 | 2;
   /** Cursor color. Default `#2dc8ff`. */
   accentColor?: string;
   /** z-index of the cursor and preview. Default 2147483000. */
@@ -80,6 +90,8 @@ export interface GestureControlOptions extends Omit<Partial<EngineOptions>, 'vie
 
 export interface GestureControl {
   stop(): void;
+  /** Change the camera view while running: `small`, `large` or `none`. */
+  setPreview(size: PreviewSize): void;
   pause(): void;
   resume(): void;
   readonly paused: boolean;
@@ -112,7 +124,7 @@ async function loadLandmarker(o: GestureControlOptions): Promise<Landmarker> {
     HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: o.modelUrl ?? DEFAULT_MODEL, delegate: delegate },
       runningMode: 'VIDEO',
-      numHands: 1,
+      numHands: o.numHands ?? 2,
       minHandDetectionConfidence: 0.6,
       minTrackingConfidence: 0.5,
     });
@@ -125,6 +137,12 @@ async function loadLandmarker(o: GestureControlOptions): Promise<Landmarker> {
 }
 
 let current: GestureControl | null = null;
+
+function previewSize(p: GestureControlOptions['preview']): PreviewSize {
+  if (p === false) return 'none';
+  if (p === true || p === undefined) return 'small';
+  return p;
+}
 
 /**
  * Opens the front camera and lets the user drive the page with one hand.
@@ -181,9 +199,12 @@ export async function startGestureControl(options: GestureControlOptions = {}): 
   const overlay = new Overlay({
     accent: options.accentColor ?? '#2dc8ff',
     zIndex: options.zIndex ?? 2147483000,
-    preview: options.preview ?? true,
+    preview: previewSize(options.preview),
     video: video,
   });
+  const msgs = messagesFor(options.lang ?? document.documentElement.lang ?? navigator.language);
+  const labels = msgs.gestures;
+  const zoomLabel = msgs.zoom;
   const driver = options.drivePage === false ? null : new PageDriver();
 
   let running = true;
@@ -192,6 +213,13 @@ export async function startGestureControl(options: GestureControlOptions = {}): 
 
   const emit = (action: GestureAction) => {
     overlay.render(action, engine.isPaused);
+    if (options.hud !== false) {
+      if (action.type === 'gesture') overlay.showGesture(GESTURE_EMOJI[action.name], labels[action.name]);
+      else if (action.type === 'zoom' || action.type === 'zoom-start') {
+        const pct = Math.round((action.type === 'zoom' ? action.scale : 1) * 100);
+        overlay.showGesture('🔍', `${zoomLabel} ${pct}%`);
+      }
+    }
     driver?.apply(action);
     try {
       options.onAction?.(action);
@@ -207,15 +235,15 @@ export async function startGestureControl(options: GestureControlOptions = {}): 
     if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
     lastVideoTime = video.currentTime;
     const now = performance.now();
-    let hand: Hand | null = null;
+    let hands: Hand[] = [];
     try {
-      hand = landmarker.detectForVideo(video, now).landmarks[0] ?? null;
+      hands = landmarker.detectForVideo(video, now).landmarks ?? [];
     } catch {
       return;
     }
-    overlay.drawHand(hand);
-    for (const action of engine.update(hand, now)) emit(action);
-    overlay.setBadge(engine.isPaused ? '⏸' : hand ? '✋' : '…');
+    overlay.drawHand(hands);
+    for (const action of engine.update(hands, now)) emit(action);
+    overlay.setBadge(engine.isPaused ? '⏸' : hands.length === 2 ? '🙌' : hands.length ? '✋' : '…');
   };
   raf = requestAnimationFrame(loop);
 
@@ -225,6 +253,9 @@ export async function startGestureControl(options: GestureControlOptions = {}): 
     },
     get running() {
       return running;
+    },
+    setPreview(size: PreviewSize) {
+      overlay.setPreview(size);
     },
     pause() {
       engine.setPaused(true);

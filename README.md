@@ -9,12 +9,16 @@ Hand tracking runs in the browser with [MediaPipe](https://ai.google.dev/edge/me
 
 **▶ Live demo: [English](https://jsebastian696.github.io/gesture-control-web/?lang=en) · [Español](https://jsebastian696.github.io/gesture-control-web/?lang=es)** · [Leer en español](README.es.md)
 
-| Gesture | Action |
+| Gesture | What happens |
 |---|---|
 | ✋ move your hand | move the cursor (hover works too) |
-| 🤏 pinch thumb + index | click · hold or move while pinching to **drag** |
+| 🤏 pinch thumb + index | click · hold or move while pinching to **drag** (sliders, kanban cards…) |
 | ✊ close your fist and move it | **scroll** — like grabbing the page (scrollable boxes too) |
-| ✌️ hold for a second | pause / resume |
+| 🙌 pinch with **both hands** and spread / close them | **zoom** an image, a map, a chart… |
+| 👍 👎 ✌️ 🤘 🤙 hold for a moment | named `gesture` events — e.g. ✌️ opens a dialog answered with 👍 / 👎 |
+| 👈 👉 sweep your open hand | `swipe-left` / `swipe-right` — slides, carousels |
+
+A big "👍 Thumbs up" notice shows every recognized gesture, and `preview="large"` makes the camera view big — perfect for recording a demo.
 
 Good for touchless kiosks, operating rooms and kitchens, accessibility, presentations and demos.
 
@@ -31,7 +35,7 @@ or, without a build step:
 <gesture-control-toggle></gesture-control-toggle>
 ```
 
-That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~19 KB. MediaPipe (WASM runtime ~15 MB, compressed in transit) and the hand model (~8 MB) download only when it is turned on, and the browser caches them.
+That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~30 KB. MediaPipe (WASM runtime ~15 MB, compressed in transit) and the hand model (~8 MB) download only when it is turned on, and the browser caches them.
 
 > The camera only works on **https** (or `localhost`).
 
@@ -47,7 +51,7 @@ That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~
 |--------------|-------------------------------------------------|---------|
 | `lang`       | `es`, `en`, `pt` for labels and messages        | page language |
 | `hotkey`     | keyboard shortcut, or `none`                    | `Alt+G` |
-| `no-preview` | hide the small camera preview                   | shown   |
+| `preview`    | camera view: `small`, `large` (for recording) or `none` — can change while running | `small` |
 | `accent`     | cursor color                                    | `#2dc8ff` |
 
 Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (`detail.code`, `detail.message`).
@@ -60,13 +64,45 @@ With a bundler: `import 'gesture-control-web/element';`
 ```ts
 import { startGestureControl } from 'gesture-control-web';
 
-const cursor = await startGestureControl({
-  preview: true,
-  onAction: (a) => console.log(a.type), // move, click, drag-start, scroll, pause…
+const control = await startGestureControl({
+  preview: 'large',
+  onAction: (a) => console.log(a.type), // move, click, drag-start, scroll, gesture, zoom…
 });
-// later
-cursor.stop();
+control.setPreview('small'); // while running
+control.stop();
 ```
+
+### Named gestures, swipes and zoom
+
+```ts
+window.addEventListener('gesture-control', (e) => {
+  const a = e.detail;
+  if (a.type === 'gesture' && a.name === 'swipe-left') nextSlide();
+  if (a.type === 'gesture' && a.name === 'rock') party();
+});
+
+// Two-hand zoom is also fired as a 'gesture-zoom' event on the element under the hands:
+image.addEventListener('gesture-zoom', (e) => {
+  const { phase, scale } = e.detail; // phase: 'start' | 'move' | 'end'; scale relative to the start
+});
+```
+
+Gesture names: `thumbs-up`, `thumbs-down`, `peace`, `rock`, `call`, `swipe-left`, `swipe-right`. Each fires once per hold.
+
+### Confirm with 👍 / 👎
+
+```ts
+import { gestureConfirm } from 'gesture-control-web';
+
+const answer = await gestureConfirm({
+  title: 'Approve the request?',
+  acceptedText: 'Got it! Request approved',
+  rejectedText: 'Request rejected',
+});
+// 'accepted' | 'rejected' | 'dismissed'
+```
+
+A dialog asks the question; 👍 accepts, 👎 rejects (its buttons, Enter and Escape work too). The answer shows in green or red with a 3-second countdown, then the dialog closes.
 
 Every action is also dispatched on `window` as a `gesture-control` event. Set `drivePage: false` to receive the actions without clicking or scrolling anything — e.g. to drive a canvas, a game or a slideshow:
 
@@ -100,11 +136,15 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 
 | Option | Default | |
 |---|---|---|
-| `preview` | `true` | small mirrored camera view with the tracked hand |
+| `preview` | `'small'` | mirrored camera view with the tracked hands: `'small'`, `'large'`, `'none'` |
+| `hud` | `true` | big notice for every recognized gesture |
+| `numHands` | `2` | `2` enables the two-hand zoom; `1` is a bit lighter |
+| `lang` | page language | `es`, `en`, `pt` for the notices |
 | `margin` | `0.15` | ignore this fraction of the camera frame at each side, so screen corners are easy to reach |
 | `clickMaxMs` / `dragMinPx` | `450` / `28` | when a pinch becomes a drag |
 | `scrollSpeed` | `1.6` | fist-scroll multiplier |
-| `pauseHoldMs` | `800` | how long to hold ✌️ |
+| `gestureHoldMs` | `350` | how long to hold 👍 👎 ✌️ 🤘 🤙 |
+| `swipeDistance` / `swipeMs` | `0.3` / `350` | a swipe crosses 30 % of the screen in 350 ms |
 | `pinchPress` / `pinchRelease` | `0.3` / `0.45` | pinch thresholds relative to hand size (hysteresis avoids flicker) |
 | `smoothing` | `{ minCutoff: 1.2, beta: 0.02 }` | [One Euro filter](https://gery.casiez.net/1euro/) tuning |
 | `modelUrl` / `wasmUrl` | Google / jsDelivr | self-host for offline use or a strict CSP |
@@ -113,15 +153,17 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 ## How it works
 
 1. MediaPipe Hand Landmarker gives 21 points per frame.
-2. Poses are classified from which fingers are extended, measured relative to the hand's size, so distance to the camera doesn't matter.
+2. Poses are classified from which fingers are extended and where the thumb points, measured relative to the hand's size, so distance to the camera doesn't matter.
 3. The cursor follows the index knuckle (steadier than the fingertip while pinching), mirrored, mapped from the central area of the frame and smoothed with a One Euro filter.
 4. A pinch freezes the cursor for precision; releasing quickly clicks where you pinched.
-5. Clicks, drags and hover are synthetic `pointer*` / `mouse*` events plus `element.click()` and focus.
+5. Clicks, drags and hover are synthetic `pointer*` / `mouse*` events plus `element.click()` and focus (also inside web components).
+6. Held poses fire once; two hands pinching switch to zoom and never click.
 
 ### Limitations
 
 - Browsers ignore synthetic events for some **native controls**: `<input type="range">` won't slide and `<select>` won't open. Buttons, links, checkboxes, text fields and custom (pointer-event based) widgets work.
-- One hand at a time. Good light helps.
+- HTML5 drag and drop (`draggable="true"`) ignores synthetic events: use pointer-event based drag and drop, as most libraries and the demo's kanban do.
+- Good light helps; keep your hands about half a meter from the camera.
 
 ## License
 

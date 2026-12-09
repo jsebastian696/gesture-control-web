@@ -4,37 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gesture-control-web · demo</title>
-  <meta name="description" content="Control a web page with your hand in front of the webcam. · Controla una página web con la mano frente a la cámara.">
+  <meta name="description" content="Control a web page with your hand in front of the webcam: click, scroll, 👍 👎 ✌️ 🤘 🤙 and swipes. · Controla una página web con la mano frente a la cámara.">
   <style>
-    :root{--fg:#14161a;--muted:#5d6470;--line:#e3e6ea;--bg:#fafbfc;--card:#fff;--accent:#0b9fd4}
+    :root{--fg:#14161a;--muted:#5d6470;--line:#e3e6ea;--bg:#fafbfc;--card:#fff;--accent:#0b9fd4;--ok:#16a34a;--bad:#dc2626}
     @media (prefers-color-scheme:dark){:root{--fg:#eef0f3;--muted:#9aa3ae;--line:#2a2f36;--bg:#0f1115;--card:#171a20;--accent:#2dc8ff}}
     *{box-sizing:border-box}
     body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
-    main{max-width:960px;margin:0 auto;padding:40px 20px 120px}
-    .top{display:flex;justify-content:flex-end;margin-bottom:8px}
+    main{max-width:1040px;margin:0 auto;padding:32px 20px 120px}
+    .top{display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-bottom:8px}
     .langs{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
     .langs button{font:600 13px system-ui;padding:6px 12px;border:0;background:transparent;color:var(--muted);cursor:pointer}
     .langs button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
-    h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 10px}
-    .lead{color:var(--muted);margin:0 0 22px;max-width:62ch}
-    .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:26px 0}
-    .how div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-    .how b{display:block;font-size:26px;margin-bottom:4px}
-    section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+    h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0 0 10px}
+    .lead{color:var(--muted);margin:0 0 20px;max-width:64ch}
+    .controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    gesture-control-toggle{--gesture-button-bg:var(--fg);--gesture-button-color:var(--bg);font-size:17px}
+    .switch{display:inline-flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;user-select:none;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+    .switch input{width:18px;height:18px;accent-color:var(--accent)}
+    .muted{color:var(--muted);font-size:14px}
+    section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:20px 0}
     h2{font-size:15px;margin:0 0 14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-    .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-    .targets button{font:600 18px system-ui;padding:28px 10px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,border-color .15s}
+    .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+    .g{border:2px solid var(--line);border-radius:16px;padding:14px;text-align:center;transition:border-color .2s,background .2s,transform .2s}
+    .g b{display:block;font-size:40px;line-height:1.1;margin-bottom:6px}
+    .g span{display:block;font-weight:700;font-size:15px}
+    .g small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+    .g.lit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);transform:scale(1.04)}
+    .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+    .targets button{font:600 18px system-ui;padding:26px 10px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,border-color .15s}
     .targets button:hover{border-color:var(--accent)}
     .targets button.hit{background:var(--accent);color:#04202b;border-color:var(--accent)}
     .slider{position:relative;height:44px;border-radius:22px;background:color-mix(in srgb,var(--fg) 8%,transparent);touch-action:none;cursor:pointer}
     .fill{position:absolute;inset:0 auto 0 0;width:20%;border-radius:22px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
     .knob{position:absolute;top:2px;left:calc(20% - 20px);width:40px;height:40px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-    .list{height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    @media (max-width:760px){.two{grid-template-columns:1fr}}
+    .two section{margin:0}
+    .list{height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px}
     .list div{padding:14px 16px;border-bottom:1px solid var(--line)}
-    gesture-control-toggle{--gesture-button-bg:var(--fg);--gesture-button-color:var(--bg);font-size:17px}
-    .muted{color:var(--muted);font-size:14px}
+    .slides{position:relative;overflow:hidden;border-radius:14px;height:220px}
+    .track{display:flex;height:100%;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+    .slide{flex:0 0 100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:28px;text-align:center;padding:20px}
+    .slide em{font-style:normal;font-size:60px;line-height:1.1}
+    .dots{display:flex;gap:8px;justify-content:center;margin-top:12px}
+    .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+    .dots i.on{background:var(--accent)}
+    .nav{display:flex;gap:10px;justify-content:center;margin-top:10px}
+    .nav button{font:600 15px system-ui;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+    .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:14px 22px;border-radius:14px;font-weight:700;font-size:18px;opacity:0;transition:.25s;z-index:2147483200;pointer-events:none}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .confetti{position:fixed;top:-60px;font-size:34px;z-index:2147483200;pointer-events:none;animation:fall linear forwards}
+    @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+    .zoombox{position:relative;height:300px;overflow:hidden;border-radius:14px;background:#0b1d2a;touch-action:none}
+    .zoombox svg{width:100%;height:100%;display:block;transform-origin:50% 50%;transition:transform .06s linear}
+    .zoominfo{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font:700 14px system-ui;padding:6px 10px;border-radius:999px}
+    .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    @media (max-width:760px){.kanban{grid-template-columns:1fr}}
+    .col{background:color-mix(in srgb,var(--fg) 4%,transparent);border:2px dashed transparent;border-radius:14px;padding:12px;min-height:220px;transition:border-color .15s,background .15s}
+    .col h3{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between}
+    .col.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+    .kcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;font-weight:600;cursor:grab;user-select:none;touch-action:none;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+    .kcard.ghost{opacity:.35}
+    .kcard.floating{position:fixed;z-index:2147483150;pointer-events:none;transform:rotate(3deg) scale(1.04);box-shadow:0 14px 34px rgba(0,0,0,.25);cursor:grabbing}
     code{font:13px ui-monospace,monospace;background:color-mix(in srgb,var(--fg) 7%,transparent);padding:2px 5px;border-radius:5px}
     a{color:var(--accent)}
+    body.rec main{max-width:1240px}
   </style>
 </head>
 <body>
@@ -46,15 +80,49 @@
   </div>
   <h1>gesture-control-web</h1>
   <p class="lead" data-i18n="lead"></p>
-  <gesture-control-toggle id="toggle"><span data-i18n="toggle"></span></gesture-control-toggle>
+  <div class="controls">
+    <gesture-control-toggle id="toggle"><span data-i18n="toggle"></span></gesture-control-toggle>
+    <label class="switch"><input type="checkbox" id="rec"> <span data-i18n="rec"></span></label>
+  </div>
   <p class="muted" id="status"></p>
 
-  <div class="how">
-    <div><b>✋</b><span data-i18n="hMove"></span></div>
-    <div><b>🤏</b><span data-i18n="hPinch"></span></div>
-    <div><b>✊</b><span data-i18n="hFist"></span></div>
-    <div><b>✌️</b><span data-i18n="hPeace"></span></div>
-  </div>
+  <section>
+    <h2 data-i18n="sBoard"></h2>
+    <div class="board" id="board"></div>
+    <p class="muted" data-i18n="boardNote"></p>
+  </section>
+
+  <section>
+    <h2 data-i18n="sSlides"></h2>
+    <div class="slides"><div class="track" id="track"></div></div>
+    <div class="dots" id="dots"></div>
+    <div class="nav"><button type="button" id="prev">←</button><button type="button" id="next">→</button></div>
+  </section>
+
+  <section>
+    <h2 data-i18n="sKanban"></h2>
+    <div class="kanban" id="kanban"></div>
+  </section>
+
+  <section>
+    <h2 data-i18n="sZoom"></h2>
+    <div class="zoombox" id="zoombox">
+      <svg id="scene" viewBox="0 0 800 300" role="img" aria-label="Landscape">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3a66"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+        </defs>
+        <rect width="800" height="300" fill="url(#sky)"/>
+        <circle cx="610" cy="120" r="46" fill="#fde68a"/>
+        <g fill="#fff" opacity=".9"><circle cx="90" cy="40" r="1.6"/><circle cx="180" cy="70" r="1.2"/><circle cx="300" cy="30" r="1.8"/><circle cx="420" cy="60" r="1.2"/><circle cx="520" cy="25" r="1.5"/><circle cx="720" cy="50" r="1.3"/></g>
+        <path d="M0 230 L120 120 L210 200 L330 90 L460 210 L560 140 L680 220 L800 150 L800 300 L0 300Z" fill="#1e3a5f"/>
+        <path d="M0 260 L150 180 L260 240 L400 170 L520 250 L650 200 L800 250 L800 300 L0 300Z" fill="#0f2a44"/>
+        <g fill="#0a1f33"><path d="M90 300 l14 -46 l14 46z"/><path d="M130 300 l10 -34 l10 34z"/><path d="M640 300 l14 -50 l14 50z"/><path d="M690 300 l10 -32 l10 32z"/></g>
+        <text x="330" y="150" fill="#fff" font-family="system-ui" font-size="11" font-weight="700" opacity=".85">🙌 you found it · ¡lo encontraste!</text>
+      </svg>
+      <span class="zoominfo" id="zoominfo">100%</span>
+    </div>
+    <p class="muted" data-i18n="zoomNote"></p>
+  </section>
 
   <section>
     <h2 data-i18n="s1"></h2>
@@ -62,16 +130,17 @@
     <p class="muted"><span data-i18n="hits"></span>: <span id="hits">0</span></p>
   </section>
 
-  <section>
-    <h2 data-i18n="s2"></h2>
-    <div class="slider" id="slider"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
-    <p class="muted"><span data-i18n="value"></span>: <span id="rangeValue">20</span></p>
-  </section>
-
-  <section>
-    <h2 data-i18n="s3"></h2>
-    <div class="list" id="list"></div>
-  </section>
+  <div class="two">
+    <section>
+      <h2 data-i18n="s2"></h2>
+      <div class="slider" id="slider"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+      <p class="muted"><span data-i18n="value"></span>: <span id="rangeValue">20</span></p>
+    </section>
+    <section>
+      <h2 data-i18n="s3"></h2>
+      <div class="list" id="list"></div>
+    </section>
+  </div>
 
   <p class="muted">
     MIT · <a href="https://github.com/jsebastian696/gesture-control-web">GitHub</a> ·
@@ -79,38 +148,166 @@
     <span data-i18n="useIt"></span> <code>&lt;gesture-control-toggle&gt;&lt;/gesture-control-toggle&gt;</code>
   </p>
 </main>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="./gesture-control.global.js"></script>
 <script>
   const I18N = {
     en: {
-      lead: 'Control this page with your hand in front of the camera, no mouse needed. Hand tracking runs in your browser with MediaPipe: the video never leaves your computer.',
-      toggle: 'Use my hand (Alt+G)',
+      lead: 'Control this page with your hand in front of the camera — no mouse, no touch. Hand tracking runs in your browser with MediaPipe: the video never leaves your computer.',
+      toggle: 'Use my hand (Alt+G)', rec: '🎥 Recording mode (big camera)',
       idle: 'You need a webcam. Sit about half a meter away and show an open hand to the camera.',
-      active: 'On. Move your hand in front of the camera.', stopped: 'Off.',
-      hMove: 'Move your hand to move the cursor', hPinch: 'Pinch thumb and index to click; hold and move to drag',
-      hFist: 'Close your fist and move it up or down to scroll', hPeace: 'Hold the V for a second to pause or resume',
-      s1: '1 · Click with a pinch', s2: '2 · Drag the slider', s3: '3 · Scroll with your fist',
+      active: 'On. Try every gesture on the board — it lights up when it sees one.', stopped: 'Off.',
+      sBoard: 'Gestures', boardNote: 'Show ✌️ to open a dialog, then answer with 👍 or 👎.',
+      sSlides: 'Swipe your open hand to change slides', s1: 'Click with a pinch', s2: 'Drag the slider', s3: 'Scroll with your fist',
       hits: 'Hits', value: 'Value', item: 'Item', useIt: 'Add it to your site:',
       targets: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
+      board: {
+        move: ['Move', 'open hand'], click: ['Click', 'pinch'], drag: ['Drag', 'pinch and move'], scroll: ['Scroll', 'fist up / down'],
+        'thumbs-up': ['Thumbs up', 'accept'], 'thumbs-down': ['Thumbs down', 'reject'], peace: ['Peace', 'opens a dialog'],
+        rock: ['Rock on', 'confetti'], call: ['Call me', 'a message'], swipe: ['Swipe', 'next / previous'], zoom: ['Zoom', 'pinch with both hands'],
+      },
+      slides: [['👋', 'Hi! Swipe to continue'], ['🖐️', 'MediaPipe tracks 21 points of your hand'], ['🔒', 'Nothing leaves your browser'], ['🚀', 'npm i gesture-control-web']],
+      sKanban: 'Drag cards between columns (pinch, move, release)', sZoom: 'Zoom with both hands',
+      zoomNote: 'Pinch with both hands over the image and spread them apart to zoom in, bring them together to zoom out. With a mouse: Ctrl + wheel.',
+      cols: ['To do', 'In progress', 'Done'],
+      kcards: ['Record the demo video', 'Post on LinkedIn', 'Publish to npm', 'Reply to comments', 'Add more gestures'],
+      confirmTitle: 'Approve the request?', accepted: 'Got it! Request approved', rejected: 'Request rejected',
+      call: '📞 Calling… just kidding 😄',
     },
     es: {
-      lead: 'Controla esta página con la mano frente a la cámara, sin tocar el mouse. El reconocimiento de manos corre en tu navegador con MediaPipe: el video nunca sale de tu equipo.',
-      toggle: 'Activar con la mano (Alt+G)',
+      lead: 'Controla esta página con la mano frente a la cámara, sin mouse y sin tocar la pantalla. El reconocimiento de manos corre en tu navegador con MediaPipe: el video nunca sale de tu equipo.',
+      toggle: 'Activar con la mano (Alt+G)', rec: '🎥 Modo grabación (cámara grande)',
       idle: 'Necesitas una cámara web. Ponte a medio metro, con la mano abierta frente a la cámara.',
-      active: 'Activo. Mueve la mano frente a la cámara.', stopped: 'Desactivado.',
-      hMove: 'Mueve la mano para mover el cursor', hPinch: 'Junta pulgar e índice para hacer clic; mantén y mueve para arrastrar',
-      hFist: 'Cierra el puño y súbelo o bájalo para desplazarte', hPeace: 'Sostén la V un segundo para pausar o reanudar',
-      s1: '1 · Haz clic con un pellizco', s2: '2 · Arrastra el control', s3: '3 · Desplázate con el puño',
+      active: 'Activo. Prueba cada gesto del tablero: se ilumina cuando lo reconoce.', stopped: 'Desactivado.',
+      sBoard: 'Gestos', boardNote: 'Haz ✌️ para abrir una ventana y responde con 👍 o 👎.',
+      sSlides: 'Desliza la mano abierta para cambiar de diapositiva', s1: 'Haz clic con un pellizco', s2: 'Arrastra el control', s3: 'Desplázate con el puño',
       hits: 'Aciertos', value: 'Valor', item: 'Elemento', useIt: 'Para usarlo en tu sitio:',
       targets: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'],
+      board: {
+        move: ['Mover', 'mano abierta'], click: ['Clic', 'pellizco'], drag: ['Arrastrar', 'pellizca y mueve'], scroll: ['Desplazar', 'puño arriba / abajo'],
+        'thumbs-up': ['Pulgar arriba', 'aceptar'], 'thumbs-down': ['Pulgar abajo', 'rechazar'], peace: ['Amor y paz', 'abre una ventana'],
+        rock: ['Rock', 'confeti'], call: ['Llámame', 'un mensaje'], swipe: ['Deslizar', 'siguiente / anterior'], zoom: ['Zoom', 'pellizco con dos manos'],
+      },
+      slides: [['👋', '¡Hola! Desliza para continuar'], ['🖐️', 'MediaPipe sigue 21 puntos de tu mano'], ['🔒', 'Nada sale de tu navegador'], ['🚀', 'npm i gesture-control-web']],
+      sKanban: 'Arrastra tarjetas entre columnas (pellizca, mueve y suelta)', sZoom: 'Zoom con las dos manos',
+      zoomNote: 'Pellizca con las dos manos sobre la imagen y sepáralas para acercar; júntalas para alejar. Con mouse: Ctrl + rueda.',
+      cols: ['Por hacer', 'En curso', 'Hecho'],
+      kcards: ['Grabar el video del demo', 'Publicar en LinkedIn', 'Publicar en npm', 'Responder comentarios', 'Agregar más gestos'],
+      confirmTitle: '¿Aprobar la solicitud?', accepted: '¡Captado! Solicitud aprobada', rejected: 'Solicitud rechazada',
+      call: '📞 Llamando… es broma 😄',
     },
   };
+  const GC = window.GestureControl;
   let lang = 'en';
   const t = (k) => I18N[lang][k];
   const status = document.getElementById('status');
+  const toggle = document.getElementById('toggle');
   let state = 'idle';
 
+  // ---- Gesture board ----
+  const BOARD = [['move', '✋'], ['click', '🤏'], ['drag', '✊➡️'], ['scroll', '✊↕️'], ['thumbs-up', '👍'], ['thumbs-down', '👎'], ['peace', '✌️'], ['rock', '🤘'], ['call', '🤙'], ['swipe', '👈👉'], ['zoom', '🙌🔍']];
+  const board = document.getElementById('board');
+  const cards = {};
+  for (const [key, emoji] of BOARD) {
+    const d = document.createElement('div');
+    d.className = 'g';
+    d.innerHTML = `<b>${emoji}</b><span></span><small></small>`;
+    board.append(d);
+    cards[key] = d;
+  }
+  const timers = {};
+  function light(key) {
+    const c = cards[key];
+    if (!c) return;
+    c.classList.add('lit');
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(() => c.classList.remove('lit'), 900);
+  }
+
+  // ---- Slides ----
+  const track = document.getElementById('track');
+  const dots = document.getElementById('dots');
+  const COLORS = ['#0b9fd4', '#7c3aed', '#16a34a', '#ea580c'];
+  let slide = 0;
+  for (let i = 0; i < 4; i++) {
+    const s = document.createElement('div');
+    s.className = 'slide';
+    s.style.background = COLORS[i];
+    track.append(s);
+    dots.append(document.createElement('i'));
+  }
+  function go(n) {
+    slide = (n + 4) % 4;
+    track.style.transform = `translateX(-${slide * 100}%)`;
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === slide));
+  }
+  document.getElementById('prev').addEventListener('click', () => go(slide - 1));
+  document.getElementById('next').addEventListener('click', () => go(slide + 1));
+
+  // ---- Fun reactions ----
+  const toast = document.getElementById('toast');
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+  function confetti() {
+    const items = ['🎉', '🤘', '✨', '🎸', '🔥'];
+    for (let i = 0; i < 28; i++) {
+      const e = document.createElement('div');
+      e.className = 'confetti';
+      e.textContent = items[i % items.length];
+      e.style.left = Math.random() * 100 + 'vw';
+      e.style.animationDuration = 1.6 + Math.random() * 1.4 + 's';
+      e.style.animationDelay = Math.random() * 0.4 + 's';
+      document.body.append(e);
+      setTimeout(() => e.remove(), 3600);
+    }
+  }
+  let dialogOpen = false;
+  async function openDialog() {
+    if (dialogOpen) return;
+    dialogOpen = true;
+    await GC.gestureConfirm({ lang: lang, title: t('confirmTitle'), acceptedText: t('accepted'), rejectedText: t('rejected') });
+    dialogOpen = false;
+  }
+
+  // ---- React to everything the hand does ----
+  let dragging = false;
+  window.addEventListener('gesture-control', (e) => {
+    const a = e.detail;
+    if (a.type === 'move' && a.pose === 'open') light('move');
+    else if (a.type === 'click') light('click');
+    else if (a.type === 'drag-start' || a.type === 'drag-move') light('drag');
+    else if (a.type === 'scroll') light('scroll');
+    else if (a.type === 'zoom-start' || a.type === 'zoom') light('zoom');
+    else if (a.type === 'gesture') {
+      if (a.name === 'swipe-left' || a.name === 'swipe-right') {
+        light('swipe');
+        go(slide + (a.name === 'swipe-left' ? 1 : -1));
+      } else {
+        light(a.name);
+        if (a.name === 'peace') openDialog();
+        if (a.name === 'rock') confetti();
+        if (a.name === 'call') showToast(t('call'));
+      }
+    }
+  });
+
+  // ---- Recording mode: big camera ----
+  const rec = document.getElementById('rec');
+  rec.addEventListener('change', () => {
+    toggle.setAttribute('preview', rec.checked ? 'large' : 'small');
+    document.body.classList.toggle('rec', rec.checked);
+  });
+  if (new URLSearchParams(location.search).has('rec')) {
+    rec.checked = true;
+    rec.dispatchEvent(new Event('change'));
+  }
+
+  // ---- Click targets, slider, list ----
   const targets = document.getElementById('targets');
   let hits = 0;
   for (let i = 0; i < 6; i++) {
@@ -123,23 +320,7 @@
   }
   const list = document.getElementById('list');
   for (let i = 1; i <= 40; i++) list.append(document.createElement('div'));
-
-  function setLang(next) {
-    lang = I18N[next] ? next : 'en';
-    document.documentElement.lang = lang;
-    document.querySelectorAll('[data-i18n]').forEach((el) => (el.innerHTML = t(el.dataset.i18n)));
-    document.querySelectorAll('[data-set-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
-    document.getElementById('toggle').setAttribute('lang', lang);
-    [...targets.children].forEach((b, i) => (b.textContent = t('targets')[i]));
-    [...list.children].forEach((d, i) => (d.textContent = `${t('item')} ${i + 1}`));
-    if (state !== 'error') status.textContent = t(state);
-    localStorage.setItem('demo-lang', lang);
-  }
-  document.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.setLang)));
-
-  // A pointer-driven slider: works with the mouse, touch and the gesture cursor.
   const slider = document.getElementById('slider');
-  let dragging = false;
   function setFrom(x) {
     const r = slider.getBoundingClientRect();
     const v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * 100);
@@ -151,11 +332,113 @@
   document.addEventListener('pointermove', (e) => dragging && setFrom(e.clientX));
   document.addEventListener('pointerup', () => (dragging = false));
 
+  // ---- Kanban: pointer-based drag and drop (works with the mouse, touch and the hand) ----
+  const kanban = document.getElementById('kanban');
+  const columns = [];
+  for (let c = 0; c < 3; c++) {
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.innerHTML = '<h3><span></span><b>0</b></h3>';
+    kanban.append(col);
+    columns.push(col);
+  }
+  const kcards = [];
+  [0, 0, 0, 1, 2].forEach((c, i) => {
+    const card = document.createElement('div');
+    card.className = 'kcard';
+    card.dataset.i = i;
+    columns[c].append(card);
+    kcards.push(card);
+  });
+  function countCols() { columns.forEach((c) => (c.querySelector('b').textContent = c.querySelectorAll('.kcard:not(.floating)').length)); }
+  let dragCard = null, floating = null, offX = 0, offY = 0;
+  function colAt(x, y) {
+    return document.elementsFromPoint(x, y).map((el) => el.closest && el.closest('.col')).find(Boolean) || null;
+  }
+  kanban.addEventListener('pointerdown', (e) => {
+    const card = e.target.closest && e.target.closest('.kcard');
+    if (!card) return;
+    e.preventDefault();
+    const r = card.getBoundingClientRect();
+    offX = e.clientX - r.left; offY = e.clientY - r.top;
+    dragCard = card;
+    floating = card.cloneNode(true);
+    floating.classList.add('floating');
+    floating.style.width = r.width + 'px';
+    floating.style.left = r.left + 'px';
+    floating.style.top = r.top + 'px';
+    document.body.append(floating);
+    card.classList.add('ghost');
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!floating) return;
+    floating.style.left = e.clientX - offX + 'px';
+    floating.style.top = e.clientY - offY + 'px';
+    const over = colAt(e.clientX, e.clientY);
+    columns.forEach((c) => c.classList.toggle('over', c === over));
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!floating) return;
+    const target = colAt(e.clientX, e.clientY);
+    if (target) target.append(dragCard);
+    dragCard.classList.remove('ghost');
+    floating.remove();
+    floating = null; dragCard = null;
+    columns.forEach((c) => c.classList.remove('over'));
+    countCols();
+  });
+
+  // ---- Zoom: listens to the 'gesture-zoom' event the library fires on the element under the hands ----
+  const zoombox = document.getElementById('zoombox');
+  const scene = document.getElementById('scene');
+  let zoom = 1, zoomBase = 1;
+  function applyZoom(z, x, y) {
+    zoom = Math.min(5, Math.max(1, z));
+    if (x !== undefined) {
+      const r = zoombox.getBoundingClientRect();
+      scene.style.transformOrigin = `${((x - r.left) / r.width) * 100}% ${((y - r.top) / r.height) * 100}%`;
+    }
+    scene.style.transform = `scale(${zoom})`;
+    document.getElementById('zoominfo').textContent = Math.round(zoom * 100) + '%';
+  }
+  zoombox.addEventListener('gesture-zoom', (e) => {
+    const d = e.detail;
+    if (d.phase === 'start') zoomBase = zoom;
+    applyZoom(zoomBase * d.scale, d.x, d.y);
+  });
+  zoombox.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    applyZoom(zoom * (e.deltaY < 0 ? 1.12 : 0.89), e.clientX, e.clientY);
+  }, { passive: false });
+
+  // ---- Language ----
+  function setLang(next) {
+    lang = I18N[next] ? next : 'en';
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => (el.innerHTML = t(el.dataset.i18n)));
+    document.querySelectorAll('[data-set-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
+    toggle.setAttribute('lang', lang);
+    for (const [key] of BOARD) {
+      cards[key].querySelector('span').textContent = t('board')[key][0];
+      cards[key].querySelector('small').textContent = t('board')[key][1];
+    }
+    [...track.children].forEach((s, i) => (s.innerHTML = `<em>${t('slides')[i][0]}</em>${t('slides')[i][1]}`));
+    [...targets.children].forEach((b, i) => (b.textContent = t('targets')[i]));
+    columns.forEach((c, i) => (c.querySelector('span').textContent = t('cols')[i]));
+    kcards.forEach((k) => (k.textContent = t('kcards')[k.dataset.i]));
+    countCols();
+    [...list.children].forEach((d, i) => (d.textContent = `${t('item')} ${i + 1}`));
+    if (state !== 'error') status.textContent = t(state);
+    localStorage.setItem('demo-lang', lang);
+  }
+  document.querySelectorAll('[data-set-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.setLang)));
   document.addEventListener('gesture-control-start', () => { state = 'active'; status.textContent = t('active'); });
   document.addEventListener('gesture-control-stop', () => { state = 'stopped'; status.textContent = t('stopped'); });
   document.addEventListener('gesture-control-error', (e) => { state = 'error'; status.textContent = e.detail.message; });
 
   setLang(new URLSearchParams(location.search).get('lang') || localStorage.getItem('demo-lang') || (navigator.language.startsWith('es') ? 'es' : 'en'));
+  go(0);
 </script>
 </body>
 </html>

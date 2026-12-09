@@ -10,6 +10,8 @@ export function makeHand(opts: {
   ring?: boolean;
   pinky?: boolean;
   pinch?: boolean;
+  /** Where the thumb points. Default: folded on a fist, to the side otherwise. */
+  thumb?: 'up' | 'side' | 'folded';
   at?: { x: number; y: number };
 }): Hand {
   const ox = (opts.at?.x ?? 0.5) - 0.5;
@@ -37,16 +39,29 @@ export function makeHand(opts: {
     }
   }
 
-  // Thumb: by default away from the index tip; on pinch, touching it.
+  // Thumb: touching the index tip on pinch; otherwise up, to the side or folded over the fingers.
   const indexTip = pts[8]!;
+  const anyFinger = opts.index || opts.middle || opts.ring || opts.pinky;
+  const thumb = opts.thumb ?? (anyFinger ? 'side' : 'folded');
   pts[1] = p(0.42, 0.75);
   pts[2] = p(0.37, 0.68);
   pts[3] = p(0.34, 0.6);
-  pts[4] = opts.pinch ? { x: indexTip.x + 0.01, y: indexTip.y + 0.01, z: 0 } : p(0.3, 0.55);
+  if (opts.pinch) pts[4] = { x: indexTip.x + 0.01, y: indexTip.y + 0.01, z: 0 };
+  else if (thumb === 'up') pts[4] = p(0.36, 0.38);
+  else if (thumb === 'side') pts[4] = p(0.2, 0.62);
+  else pts[4] = p(0.47, 0.6);
   return pts;
+}
+
+/** The same hand turned upside down (e.g. 👍 → 👎). */
+export function upsideDown(hand: Hand): Hand {
+  return hand.map((pt) => ({ x: 1 - pt.x, y: 1 - pt.y, z: 0 }));
 }
 
 export const OPEN = { index: true, middle: true, ring: true, pinky: true };
 export const FIST = {};
 export const PEACE = { index: true, middle: true };
+export const ROCK = { index: true, pinky: true };
+export const CALL = { pinky: true, thumb: 'side' as const };
+export const THUMBS_UP = { thumb: 'up' as const };
 export const POINT = { index: true };

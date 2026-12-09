@@ -30,13 +30,26 @@ function fire(el: Element, type: string, x: number, y: number, buttons = 0): voi
   el.dispatchEvent(new Ctor(type, init));
 }
 
-/** Topmost page element at a point, ignoring the cursor overlay. */
+/**
+ * Topmost page element at a point, ignoring the cursor overlay. Looks inside
+ * open shadow roots, so buttons inside web components can be clicked too.
+ */
 export function elementAt(x: number, y: number): Element | null {
   const list = document.elementsFromPoint?.(x, y) ?? [document.elementFromPoint(x, y)];
-  for (const el of list) {
-    if (el && !el.closest(`[${OVERLAY_ATTR}]`)) return el;
+  let el: Element | null = null;
+  for (const candidate of list) {
+    if (candidate && !candidate.closest(`[${OVERLAY_ATTR}]`)) {
+      el = candidate;
+      break;
+    }
   }
-  return null;
+  // Drill into shadow DOM (up to a few levels).
+  for (let depth = 0; el?.shadowRoot && depth < 5; depth++) {
+    const inner = el.shadowRoot.elementFromPoint?.(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  return el;
 }
 
 const FOCUSABLE = 'input, textarea, select, button, a[href], [tabindex], [contenteditable=""], [contenteditable="true"]';
@@ -57,6 +70,7 @@ function scrollableParent(el: Element | null, dy: number, dx: number): Element |
 export class PageDriver {
   private hovered: Element | null = null;
   private dragTarget: Element | null = null;
+  private zoomTarget: Element | null = null;
 
   apply(action: GestureAction): void {
     switch (action.type) {
@@ -104,6 +118,20 @@ export class PageDriver {
         const target = scrollableParent(p ? elementAt(p.x, p.y) : null, action.dy, action.dx);
         if (target) target.scrollBy({ top: action.dy, left: action.dx });
         else window.scrollBy({ top: action.dy, left: action.dx });
+        break;
+      }
+      case 'zoom-start':
+      case 'zoom':
+      case 'zoom-end': {
+        // Fired on the element under the hands at the start, so an image or a map can listen locally.
+        if (action.type === 'zoom-start') this.zoomTarget = elementAt(action.x, action.y);
+        const target = this.zoomTarget ?? document.body;
+        const phase = action.type === 'zoom-start' ? 'start' : action.type === 'zoom' ? 'move' : 'end';
+        const scale = action.type === 'zoom-start' ? 1 : action.scale;
+        target.dispatchEvent(
+          new CustomEvent('gesture-zoom', { bubbles: true, composed: true, detail: { phase: phase, scale: scale, x: action.x, y: action.y } }),
+        );
+        if (action.type === 'zoom-end') this.zoomTarget = null;
         break;
       }
       case 'hand-lost':
@@ -159,6 +187,13 @@ const OVERLAY_CSS = (accent: string, z: number) => `
 @keyframes rip{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
 .preview{position:fixed;right:12px;bottom:12px;width:var(--gesture-preview-width,176px);aspect-ratio:4/3;border-radius:12px;overflow:hidden;
   z-index:${z};pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.3);background:#000;opacity:.92}
+.preview.large{width:var(--gesture-preview-large-width,min(46vw,640px));border-radius:18px;right:16px;bottom:16px}
+.preview.hidden{display:none}
+.hud{position:fixed;left:50%;top:18px;transform:translate(-50%,-8px) scale(.96);display:flex;align-items:center;gap:12px;
+  padding:12px 22px 12px 16px;border-radius:999px;background:rgba(17,17,17,.88);color:#fff;font:700 22px/1 system-ui,sans-serif;
+  box-shadow:0 10px 30px rgba(0,0,0,.3);pointer-events:none;z-index:${z};opacity:0;transition:opacity .18s,transform .18s}
+.hud.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.hud b{font-size:34px;line-height:1}
 .preview video,.preview canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .badge{position:absolute;left:8px;top:8px;font:600 11px/1 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:4px 7px;border-radius:999px}
 @media (prefers-reduced-motion:reduce){.ripple{animation-duration:.01s}}
@@ -169,15 +204,20 @@ const BONES = [
   [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
 ] as const;
 
-/** The on-screen cursor and the optional camera preview, in their own shadow root. */
+export type PreviewSize = 'small' | 'large' | 'none';
+
+/** The on-screen cursor, the gesture notice and the camera preview, in their own shadow root. */
 export class Overlay {
   readonly host: HTMLElement;
   private readonly cursor: HTMLElement;
-  private readonly preview: HTMLElement | null;
-  private readonly canvas: HTMLCanvasElement | null;
-  private readonly badge: HTMLElement | null;
+  private readonly preview: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly badge: HTMLElement;
 
-  constructor(opts: { accent: string; zIndex: number; preview: boolean; video: HTMLVideoElement }) {
+  private readonly hud: HTMLElement;
+  private hudTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(opts: { accent: string; zIndex: number; preview: PreviewSize; video: HTMLVideoElement }) {
     this.host = document.createElement('div');
     this.host.setAttribute(OVERLAY_ATTR, '');
     const shadow = this.host.attachShadow({ mode: 'open' });
@@ -186,31 +226,45 @@ export class Overlay {
     this.cursor = document.createElement('div');
     this.cursor.className = 'cursor';
     this.cursor.setAttribute('aria-hidden', 'true');
-    shadow.append(style, this.cursor);
+    this.hud = document.createElement('div');
+    this.hud.className = 'hud';
+    this.hud.setAttribute('role', 'status');
+    this.hud.setAttribute('aria-live', 'polite');
 
-    if (opts.preview) {
-      this.preview = document.createElement('div');
-      this.preview.className = 'preview';
-      this.preview.setAttribute('aria-hidden', 'true');
-      this.canvas = document.createElement('canvas');
-      this.canvas.width = 320;
-      this.canvas.height = 240;
-      this.badge = document.createElement('span');
-      this.badge.className = 'badge';
-      this.preview.append(opts.video, this.canvas, this.badge);
-      shadow.append(this.preview);
-    } else {
-      this.preview = null;
-      this.canvas = null;
-      this.badge = null;
-      opts.video.style.display = 'none';
-      shadow.append(opts.video);
-    }
+    this.preview = document.createElement('div');
+    this.preview.setAttribute('aria-hidden', 'true');
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 640;
+    this.canvas.height = 480;
+    this.badge = document.createElement('span');
+    this.badge.className = 'badge';
+    this.preview.append(opts.video, this.canvas, this.badge);
+    this.setPreview(opts.preview);
+    shadow.append(style, this.preview, this.cursor, this.hud);
     document.body.append(this.host);
   }
 
+  /** `small`, `large` (good for recording a demo) or `none`. */
+  setPreview(size: PreviewSize): void {
+    this.previewSize = size;
+    this.preview.className = `preview ${size === 'none' ? 'hidden' : size}`;
+  }
+
+  private previewSize: PreviewSize = 'small';
+
+  /** Shows a big "👍 Thumbs up" style notice for a moment. */
+  showGesture(emoji: string, label: string): void {
+    this.hud.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = emoji;
+    this.hud.append(b, document.createTextNode(label));
+    this.hud.classList.add('show');
+    if (this.hudTimer) clearTimeout(this.hudTimer);
+    this.hudTimer = setTimeout(() => this.hud.classList.remove('show'), 1300);
+  }
+
   setBadge(text: string): void {
-    if (this.badge) this.badge.textContent = text;
+    this.badge.textContent = text;
   }
 
   render(action: GestureAction, paused: boolean): void {
@@ -237,6 +291,9 @@ export class Overlay {
       case 'scroll':
         c.classList.add('scrolling');
         break;
+      case 'zoom-start':
+        c.classList.remove('visible');
+        break;
       case 'hand-lost':
         c.classList.remove('visible', 'pressed', 'scrolling');
         break;
@@ -246,15 +303,20 @@ export class Overlay {
     c.classList.toggle('paused', paused);
   }
 
-  drawHand(hand: Hand | null): void {
+  drawHand(hand: Hand | readonly Hand[] | null): void {
     const cv = this.canvas;
-    if (!cv) return;
+    if (this.previewSize === 'none') return;
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, cv.width, cv.height);
-    if (!hand) return;
+    if (!hand || hand.length === 0) return;
+    const hands: readonly Hand[] = 'x' in (hand[0] as object) ? [hand as Hand] : (hand as readonly Hand[]);
+    for (const h of hands) this.drawOne(ctx, cv, h);
+  }
+
+  private drawOne(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, hand: Hand): void {
     ctx.strokeStyle = 'rgba(255,255,255,.9)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     for (const [a, b] of BONES) {
       ctx.moveTo(hand[a]!.x * cv.width, hand[a]!.y * cv.height);
@@ -264,7 +326,7 @@ export class Overlay {
     ctx.fillStyle = '#2dc8ff';
     for (const p of hand) {
       ctx.beginPath();
-      ctx.arc(p.x * cv.width, p.y * cv.height, 3, 0, Math.PI * 2);
+      ctx.arc(p.x * cv.width, p.y * cv.height, 5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
