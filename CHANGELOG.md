@@ -6,7 +6,7 @@
 - **Pinch vs fist:** a pinch with the other fingers curled was read as a fist and scrolled the page. A pinch is now its own pose (index forward, touching the thumb), and a fist must be steady for 150 ms (`fistHoldMs`) before it scrolls.
 - **Slower scroll:** `scrollSpeed` default 1.6 → 1.1 (about 30 % slower).
 - **`previewTarget` / `preview-target`:** put the camera view inside your own layout (e.g. a sticky sidebar) instead of floating in a corner.
-- Demo: two-column layout with the camera and a live gesture board always visible, a book to page through, kanban drag and drop, two-hand zoom.
+- Demo: two-column layout with the camera and a live gesture board always visible, a book to page through, kanban drag and drop, two-hand zoom, and a full-screen 3D lab (three.js) you rotate, zoom and move with your hands.
 
 ## 0.1.0 — 2026-12-09
 

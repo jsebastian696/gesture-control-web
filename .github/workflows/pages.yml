@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
       - run: |
           mkdir -p _site
-          cp demo/index.html _site/
+          cp demo/index.html demo/three-lab.js _site/
           cp dist/gesture-control.global.js dist/gesture-control.global.js.map _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

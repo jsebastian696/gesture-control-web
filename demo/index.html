@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gesture-control-web · demo</title>
   <meta name="description" content="Control a web page with your hand in front of the webcam: click, drag, scroll, zoom, turn pages, 👍 👎 ✌️ 🤘 🤙. · Controla una página web con la mano frente a la cámara.">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
@@ -91,6 +97,15 @@
     .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
     .confetti{position:fixed;top:-60px;font-size:34px;z-index:2147483200;pointer-events:none;animation:fall linear forwards}
     @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+    .lab3d{position:relative;overflow:hidden;border-radius:12px;padding:34px 20px;text-align:center;
+      background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--accent) 35%,transparent),transparent 60%),linear-gradient(160deg,#121826,#0a0c10)}
+    .lab3d .orb{font-size:64px;line-height:1;display:inline-block;animation:spin3d 6s linear infinite}
+    @keyframes spin3d{to{transform:rotateY(360deg)}}
+    .lab3d p{margin:10px 0 18px;color:var(--muted);font:400 13px var(--mono)}
+    .open3d{font:700 20px var(--sans);padding:18px 34px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;
+      box-shadow:0 0 30px color-mix(in srgb,var(--accent) 55%,transparent);transition:transform .15s}
+    .open3d:hover{transform:translateY(-2px) scale(1.03)}
+    .cam.pip{position:fixed!important;right:16px;bottom:16px;width:300px;z-index:2147482500;box-shadow:0 12px 40px rgba(0,0,0,.6);border-color:var(--accent)}
     footer{font:400 12px var(--mono);color:var(--muted);margin-top:6px}
     footer code{color:var(--fg)}
     a{color:var(--accent)}
@@ -155,6 +170,15 @@
       </section>
     </div>
 
+    <section>
+      <h2><i>07</i><span data-i18n="s3d"></span><span class="chip" data-i18n="how3d"></span></h2>
+      <div class="lab3d">
+        <div class="orb">🪐</div>
+        <p data-i18n="sub3d"></p>
+        <button type="button" class="open3d" id="open3d"><span data-i18n="btn3d"></span></button>
+      </div>
+    </section>
+
     <footer>
       MIT · <a href="https://github.com/jsebastian696/gesture-control-web">GitHub</a> ·
       <a href="https://www.npmjs.com/package/gesture-control-web">npm</a> ·
@@ -185,6 +209,7 @@
       sZoom: 'Two-hand zoom', zoomHow: '🙌 pinch with both hands · spread',
       s1: 'Click', clickHow: '🤏 quick pinch', s2: 'Slider', sliderHow: '🤏 pinch · hold · move',
       s3: 'Scroll', scrollHow: '✊ fist · up / down',
+      s3d: '3D model', how3d: '🤏 rotate · 🙌 zoom · ✊ move', sub3d: 'full screen · three models · rotate, zoom and move them with your hands', btn3d: '✨ Open 3D model',
       hits: 'Hits', value: 'Value', item: 'Item', useIt: 'Add it to your site:', page: 'Page',
       targets: ['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
       board: {
@@ -209,6 +234,7 @@
       sZoom: 'Zoom con dos manos', zoomHow: '🙌 pellizca con las dos · separa',
       s1: 'Clic', clickHow: '🤏 pellizco rápido', s2: 'Control deslizante', sliderHow: '🤏 pellizca · mantén · mueve',
       s3: 'Desplazarse', scrollHow: '✊ puño · arriba / abajo',
+      s3d: 'Modelo 3D', how3d: '🤏 girar · 🙌 zoom · ✊ mover', sub3d: 'pantalla completa · tres modelos · gíralos, acércalos y muévelos con las manos', btn3d: '✨ Abrir modelo 3D',
       hits: 'Aciertos', value: 'Valor', item: 'Elemento', useIt: 'Para usarlo en tu sitio:', page: 'Página',
       targets: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'],
       board: {
@@ -312,7 +338,9 @@
   }
 
   // ---- React to everything the hand does ----
+  let in3d = false;
   window.addEventListener('gesture-control', (e) => {
+    if (in3d) return; // the 3D lab handles the hand while it is open
     const a = e.detail;
     if (a.type === 'move' && a.pose === 'open') light('move');
     else if (a.type === 'click') light('click');
@@ -436,6 +464,24 @@
   }
   const list = document.getElementById('list');
   for (let i = 1; i <= 40; i++) list.append(document.createElement('div'));
+
+  // ---- 3D lab (loaded on demand) ----
+  document.getElementById('open3d').addEventListener('click', async () => {
+    if (in3d) return;
+    in3d = true;
+    // The sticky panel is its own stacking context: lift the camera out of it so it floats above the lab.
+    const panel = cam.parentElement;
+    const restore = () => { in3d = false; cam.classList.remove('pip'); panel.prepend(cam); };
+    document.body.append(cam);
+    cam.classList.add('pip');
+    try {
+      const { openLab } = await import('./three-lab.js');
+      openLab({ lang: lang, onClose: restore });
+    } catch (err) {
+      restore();
+      showToast('3D: ' + (err && err.message ? err.message : err));
+    }
+  });
 
   // ---- Language and status ----
   function setLang(next) {
