@@ -66,6 +66,11 @@ export interface GestureControlOptions extends Omit<Partial<EngineOptions>, 'vie
    * (great for recording a demo) or `none`. `true` / `false` work too.
    */
   preview?: boolean | PreviewSize;
+  /**
+   * Put the camera view inside this element (or CSS selector) instead of
+   * floating in a corner — e.g. a sidebar. It fills the element's width.
+   */
+  previewTarget?: HTMLElement | string | null;
   /** Show a big "👍 Thumbs up" notice when a gesture is recognized. Default `true`. */
   hud?: boolean;
   /** Language of the notices: `es`, `en`, `pt`. Default: the page language. */
@@ -201,6 +206,10 @@ export async function startGestureControl(options: GestureControlOptions = {}): 
     zIndex: options.zIndex ?? 2147483000,
     preview: previewSize(options.preview),
     video: video,
+    previewTarget:
+      typeof options.previewTarget === 'string'
+        ? document.querySelector<HTMLElement>(options.previewTarget)
+        : (options.previewTarget ?? null),
   });
   const msgs = messagesFor(options.lang ?? document.documentElement.lang ?? navigator.language);
   const labels = msgs.gestures;

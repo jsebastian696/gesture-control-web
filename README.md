@@ -16,9 +16,9 @@ Hand tracking runs in the browser with [MediaPipe](https://ai.google.dev/edge/me
 | ✊ close your fist and move it | **scroll** — like grabbing the page (scrollable boxes too) |
 | 🙌 pinch with **both hands** and spread / close them | **zoom** an image, a map, a chart… |
 | 👍 👎 ✌️ 🤘 🤙 hold for a moment | named `gesture` events — e.g. ✌️ opens a dialog answered with 👍 / 👎 |
-| 👈 👉 sweep your open hand | `swipe-left` / `swipe-right` — slides, carousels |
+| 👋 sweep your palm quickly to one side, like turning a page | `swipe-left` (towards your left) / `swipe-right` — books, slides, carousels |
 
-A big "👍 Thumbs up" notice shows every recognized gesture, and `preview="large"` makes the camera view big — perfect for recording a demo.
+A big "👍 Thumbs up" notice shows every recognized gesture. The camera view can float in a corner (`small` / `large`) or sit inside your layout with `preview-target`.
 
 Good for touchless kiosks, operating rooms and kitchens, accessibility, presentations and demos.
 
@@ -51,7 +51,8 @@ That's it: a button (and **Alt+G**) turns the cursor on and off. The script is ~
 |--------------|-------------------------------------------------|---------|
 | `lang`       | `es`, `en`, `pt` for labels and messages        | page language |
 | `hotkey`     | keyboard shortcut, or `none`                    | `Alt+G` |
-| `preview`    | camera view: `small`, `large` (for recording) or `none` — can change while running | `small` |
+| `preview`    | floating camera view: `small`, `large` or `none` — can change while running | `small` |
+| `preview-target` | CSS selector of an element to put the camera view in (e.g. a sidebar) | floating |
 | `accent`     | cursor color                                    | `#2dc8ff` |
 
 Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (`detail.code`, `detail.message`).
@@ -137,6 +138,7 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 | Option | Default | |
 |---|---|---|
 | `preview` | `'small'` | mirrored camera view with the tracked hands: `'small'`, `'large'`, `'none'` |
+| `previewTarget` | — | element or selector to put the camera view in, instead of floating |
 | `hud` | `true` | big notice for every recognized gesture |
 | `numHands` | `2` | `2` enables the two-hand zoom; `1` is a bit lighter |
 | `lang` | page language | `es`, `en`, `pt` for the notices |
@@ -144,7 +146,7 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 | `clickMaxMs` / `dragMinPx` | `450` / `28` | when a pinch becomes a drag |
 | `scrollSpeed` | `1.6` | fist-scroll multiplier |
 | `gestureHoldMs` | `350` | how long to hold 👍 👎 ✌️ 🤘 🤙 |
-| `swipeDistance` / `swipeMs` | `0.3` / `350` | a swipe crosses 30 % of the screen in 350 ms |
+| `swipeDistance` / `swipeMs` | `0.18` / `400` | a page turn moves the palm 18 % of the camera width within 400 ms |
 | `pinchPress` / `pinchRelease` | `0.3` / `0.45` | pinch thresholds relative to hand size (hysteresis avoids flicker) |
 | `smoothing` | `{ minCutoff: 1.2, beta: 0.02 }` | [One Euro filter](https://gery.casiez.net/1euro/) tuning |
 | `modelUrl` / `wasmUrl` | Google / jsDelivr | self-host for offline use or a strict CSP |
@@ -158,6 +160,7 @@ const actions = engine.update(landmarks /* 21 points, 0..1 */, performance.now()
 4. A pinch freezes the cursor for precision; releasing quickly clicks where you pinched.
 5. Clicks, drags and hover are synthetic `pointer*` / `mouse*` events plus `element.click()` and focus (also inside web components).
 6. Held poses fire once; two hands pinching switch to zoom and never click.
+7. A page turn follows the palm centre (not the fingers, which blur when moving fast) and ignores the hand coming back right after.
 
 ### Limitations
 

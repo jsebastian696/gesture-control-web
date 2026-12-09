@@ -16,9 +16,9 @@ El reconocimiento de manos corre en el navegador con [MediaPipe](https://ai.goog
 | ✊ cerrar el puño y moverlo | **desplazarse** — como agarrar la página (también cajas con scroll) |
 | 🙌 pellizcar con **las dos manos** y separarlas / juntarlas | **zoom** a una imagen, un mapa, una gráfica… |
 | 👍 👎 ✌️ 🤘 🤙 sostener un momento | eventos `gesture` con nombre — p. ej. ✌️ abre una ventana que se responde con 👍 / 👎 |
-| 👈 👉 barrer con la mano abierta | `swipe-left` / `swipe-right` — diapositivas, carruseles |
+| 👋 pasar la palma rápido hacia un lado, como pasando una página | `swipe-left` (hacia tu izquierda) / `swipe-right` — libros, diapositivas, carruseles |
 
-Cada gesto reconocido muestra un aviso grande («👍 Pulgar arriba»), y `preview="large"` agranda la cámara: ideal para grabar un demo.
+Cada gesto reconocido muestra un aviso grande («👍 Pulgar arriba»). La cámara puede flotar en una esquina (`small` / `large`) o ir dentro de tu diseño con `preview-target`.
 
 Útil para kioscos sin contacto, quirófanos y cocinas, accesibilidad, presentaciones y demos.
 
@@ -51,7 +51,8 @@ Eso es todo: un botón (y **Alt+G**) prende y apaga el cursor. El script pesa ~3
 |--------------|-----------------------------------------------|--------------------|
 | `lang`       | `es`, `en`, `pt` para textos y mensajes       | idioma de la página |
 | `hotkey`     | atajo de teclado, o `none`                    | `Alt+G`            |
-| `preview`    | vista de la cámara: `small`, `large` (para grabar) o `none` — se puede cambiar en vivo | `small` |
+| `preview`    | cámara flotante: `small`, `large` o `none` — se puede cambiar en vivo | `small` |
+| `preview-target` | selector CSS de un elemento donde poner la cámara (p. ej. una barra lateral) | flotante |
 | `accent`     | color del cursor                              | `#2dc8ff`          |
 
 Eventos: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (`detail.code`, `detail.message`).
@@ -138,6 +139,7 @@ const acciones = engine.update(puntos /* 21 puntos, 0..1 */, performance.now());
 | Opción | Por defecto | |
 |---|---|---|
 | `preview` | `'small'` | vista de la cámara en espejo con las manos detectadas: `'small'`, `'large'`, `'none'` |
+| `previewTarget` | — | elemento o selector donde poner la cámara, en vez de flotante |
 | `hud` | `true` | aviso grande por cada gesto reconocido |
 | `numHands` | `2` | `2` activa el zoom con dos manos; `1` es un poco más liviano |
 | `lang` | idioma de la página | `es`, `en`, `pt` para los avisos |
@@ -145,7 +147,7 @@ const acciones = engine.update(puntos /* 21 puntos, 0..1 */, performance.now());
 | `clickMaxMs` / `dragMinPx` | `450` / `28` | cuándo un pellizco se vuelve arrastre |
 | `scrollSpeed` | `1.6` | multiplicador del scroll con el puño |
 | `gestureHoldMs` | `350` | cuánto sostener 👍 👎 ✌️ 🤘 🤙 |
-| `swipeDistance` / `swipeMs` | `0.3` / `350` | un deslizamiento cruza el 30 % de la pantalla en 350 ms |
+| `swipeDistance` / `swipeMs` | `0.18` / `400` | pasar página mueve la palma el 18 % del ancho de la cámara en 400 ms |
 | `pinchPress` / `pinchRelease` | `0.3` / `0.45` | umbrales del pellizco relativos al tamaño de la mano (la histéresis evita parpadeos) |
 | `smoothing` | `{ minCutoff: 1.2, beta: 0.02 }` | ajuste del [filtro One Euro](https://gery.casiez.net/1euro/) |
 | `modelUrl` / `wasmUrl` | Google / jsDelivr | alójalos tú para uso sin internet o con CSP estricta |
@@ -159,6 +161,7 @@ const acciones = engine.update(puntos /* 21 puntos, 0..1 */, performance.now());
 4. Al pellizcar, el cursor se congela para ganar precisión; si sueltas rápido, hace clic donde pellizcaste.
 5. Los clics, arrastres y el hover son eventos sintéticos `pointer*` / `mouse*` más `element.click()` y el foco (también dentro de web components).
 6. Las poses sostenidas se disparan una vez; si las dos manos pellizcan, pasa a zoom y nunca hace clic.
+7. Pasar página sigue el centro de la palma (no los dedos, que se ven borrosos al moverse rápido) e ignora la mano cuando regresa.
 
 ### Limitaciones
 

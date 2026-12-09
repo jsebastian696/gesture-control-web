@@ -43,7 +43,7 @@ export interface EngineOptions {
   dragMinPx?: number;
   /** Hold 👍 👎 ✌️ 🤘 🤙 this long (ms) to fire the gesture (once per hold). Default 350. */
   gestureHoldMs?: number;
-  /** A swipe must cross this fraction of the screen width… Default 0.3. */
+  /** A page turn must move the palm this fraction of the camera width… Default 0.18. */
   swipeDistance?: number;
   /** …within this time (ms). Default 350. */
   swipeMs?: number;
@@ -63,7 +63,7 @@ export interface EngineOptions {
  * - pinch thumb + index → `click` (quick) or `drag-start` / `drag-move` / `drag-end`
  * - close the fist and move it → `scroll` (grab the page)
  * - hold 👍 👎 ✌️ 🤘 🤙 → `gesture` (once per hold)
- * - a fast horizontal sweep of the open hand → `gesture` `swipe-left` / `swipe-right`
+ * - a quick sideways sweep of the palm, like turning a page → `gesture` `swipe-left` / `swipe-right`
  * - pinch with both hands and spread / close them → `zoom-start` / `zoom` / `zoom-end`
  */
 export class GestureEngine {
@@ -75,7 +75,7 @@ export class GestureEngine {
   private paused = false;
   private hold: { pose: Pose; since: number; fired: boolean } | null = null;
   private trail: Array<{ t: number; x: number; y: number }> = [];
-  private lastSwipe = -Infinity;
+  private lastSwipe: { t: number; dir: 'swipe-left' | 'swipe-right' } | null = null;
   private pressAt: { x: number; y: number; t: number } | null = null;
   private dragging = false;
   private lastFist: { x: number; y: number } | null = null;
@@ -92,8 +92,8 @@ export class GestureEngine {
       clickMaxMs: 450,
       dragMinPx: 28,
       gestureHoldMs: 350,
-      swipeDistance: 0.3,
-      swipeMs: 350,
+      swipeDistance: 0.18,
+      swipeMs: 400,
       scrollSpeed: 1.6,
       pinchPress: 0.3,
       pinchRelease: 0.45,
@@ -174,21 +174,9 @@ export class GestureEngine {
       this.hold = null;
     }
 
-    // Swipes: a fast horizontal sweep with the hand open
-    if (pose === 'open' && !this.pinch.active) {
-      this.trail.push({ t: t, x: raw.x / (vp.width || 1), y: raw.y / (vp.height || 1) });
-      while (this.trail.length && t - this.trail[0]!.t > this.o.swipeMs) this.trail.shift();
-      const first = this.trail[0]!;
-      const dx = raw.x / (vp.width || 1) - first.x;
-      const dy = raw.y / (vp.height || 1) - first.y;
-      if (Math.abs(dx) >= this.o.swipeDistance && Math.abs(dy) < Math.abs(dx) * 0.6 && t - this.lastSwipe > 700) {
-        this.lastSwipe = t;
-        this.trail = [];
-        out.push({ type: 'gesture', name: dx > 0 ? 'swipe-right' : 'swipe-left', ...this.cursor });
-      }
-    } else {
-      this.trail = [];
-    }
+    // Page turn: a quick sideways sweep of the palm (any pose but a fist or a pinch).
+    const swipe = this.detectSwipe(hand, pose, t);
+    if (swipe) out.push({ type: 'gesture', name: swipe, ...this.cursor });
 
     if (this.paused) {
       out.push({ type: 'move', ...this.cursor, pose: pose });
@@ -277,6 +265,45 @@ export class GestureEngine {
       out.push({ type: 'zoom', scale: scale, x: x, y: y });
     }
     return true;
+  }
+
+  /**
+   * Page turn. Tracks the palm centre in camera coordinates (not clamped to the
+   * screen), tolerates the pose flickering while the hand moves fast, and
+   * ignores the hand coming back right after a turn.
+   */
+  private detectSwipe(hand: Hand, pose: Pose, t: number): 'swipe-left' | 'swipe-right' | null {
+    if (pose === 'fist' || this.pinch.active) {
+      this.trail = [];
+      return null;
+    }
+    const w = hand[0]!;
+    const i = hand[INDEX_MCP]!;
+    const p = hand[17]!;
+    const cx = (w.x + i.x + p.x) / 3;
+    const x = this.o.mirror ? 1 - cx : cx;
+    const y = (w.y + i.y + p.y) / 3;
+    this.trail.push({ t: t, x: x, y: y });
+    while (this.trail.length > 1 && t - this.trail[0]!.t > this.o.swipeMs) this.trail.shift();
+
+    // Largest horizontal travel inside the window, from the extreme opposite to where the hand is now.
+    let best: { dx: number; dy: number } | null = null;
+    for (const q of this.trail) {
+      const dx = x - q.x;
+      if (!best || Math.abs(dx) > Math.abs(best.dx)) best = { dx: dx, dy: y - q.y };
+    }
+    if (!best || Math.abs(best.dx) < this.o.swipeDistance || Math.abs(best.dy) > Math.abs(best.dx) * 0.7) return null;
+
+    const dir = best.dx > 0 ? 'swipe-right' : 'swipe-left';
+    const last = this.lastSwipe;
+    if (last) {
+      const since = t - last.t;
+      // Same direction again: short cooldown. Opposite: that's the hand coming back — wait longer.
+      if (since < (last.dir === dir ? 600 : 1100)) return null;
+    }
+    this.lastSwipe = { t: t, dir: dir };
+    this.trail = [];
+    return dir;
   }
 
   /** With several hands, follow the one closest to where the cursor was. */

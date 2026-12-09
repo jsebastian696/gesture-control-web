@@ -23,7 +23,8 @@ export function parseHotkey(spec: string): (e: KeyboardEvent) => boolean {
 /**
  * `<gesture-control-toggle>` — a button (and hotkey) that turns the gesture cursor on and off.
  *
- * Attributes: `lang`, `hotkey` (default `Alt+G`, `none` to disable), `preview` (`small` | `large` | `none`), `accent`.
+ * Attributes: `lang`, `hotkey` (default `Alt+G`, `none` to disable), `preview` (`small` | `large` | `none`),
+ * `preview-target` (CSS selector of an element to put the camera in), `accent`.
  * Events: `gesture-control-start`, `gesture-control-stop`, `gesture-control-error` (detail `{ code, message }`).
  */
 export class GestureControlToggle extends Base {
@@ -143,6 +144,7 @@ export class GestureControlToggle extends Base {
     try {
       this.cursor = await startGestureControl({
         preview: this.previewSize(),
+        previewTarget: this.getAttribute('preview-target'),
         lang: this.getAttribute('lang') ?? undefined,
         accentColor: this.getAttribute('accent') ?? undefined,
       });

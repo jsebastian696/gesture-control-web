@@ -189,6 +189,7 @@ const OVERLAY_CSS = (accent: string, z: number) => `
   z-index:${z};pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.3);background:#000;opacity:.92}
 .preview.large{width:var(--gesture-preview-large-width,min(46vw,640px));border-radius:18px;right:16px;bottom:16px}
 .preview.hidden{display:none}
+.preview.embedded{position:relative;right:auto;bottom:auto;width:100%;border-radius:var(--gesture-preview-radius,16px);box-shadow:none;opacity:1}
 .hud{position:fixed;left:50%;top:18px;transform:translate(-50%,-8px) scale(.96);display:flex;align-items:center;gap:12px;
   padding:12px 22px 12px 16px;border-radius:999px;background:rgba(17,17,17,.88);color:#fff;font:700 22px/1 system-ui,sans-serif;
   box-shadow:0 10px 30px rgba(0,0,0,.3);pointer-events:none;z-index:${z};opacity:0;transition:opacity .18s,transform .18s}
@@ -217,7 +218,9 @@ export class Overlay {
   private readonly hud: HTMLElement;
   private hudTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(opts: { accent: string; zIndex: number; preview: PreviewSize; video: HTMLVideoElement }) {
+  private embedHost: HTMLElement | null = null;
+
+  constructor(opts: { accent: string; zIndex: number; preview: PreviewSize; video: HTMLVideoElement; previewTarget?: HTMLElement | null }) {
     this.host = document.createElement('div');
     this.host.setAttribute(OVERLAY_ATTR, '');
     const shadow = this.host.attachShadow({ mode: 'open' });
@@ -239,18 +242,33 @@ export class Overlay {
     this.badge = document.createElement('span');
     this.badge.className = 'badge';
     this.preview.append(opts.video, this.canvas, this.badge);
+    this.embedded = Boolean(opts.previewTarget);
     this.setPreview(opts.preview);
-    shadow.append(style, this.preview, this.cursor, this.hud);
+    shadow.append(style, this.cursor, this.hud);
+    if (opts.previewTarget) {
+      // Camera view inside a page element (its own shadow root keeps the styles isolated).
+      this.embedHost = document.createElement('div');
+      this.embedHost.setAttribute(OVERLAY_ATTR, '');
+      this.embedHost.style.cssText = 'display:block;width:100%';
+      const embedShadow = this.embedHost.attachShadow({ mode: 'open' });
+      const embedStyle = document.createElement('style');
+      embedStyle.textContent = OVERLAY_CSS(opts.accent, opts.zIndex);
+      embedShadow.append(embedStyle, this.preview);
+      opts.previewTarget.append(this.embedHost);
+    } else {
+      shadow.append(this.preview);
+    }
     document.body.append(this.host);
   }
 
   /** `small`, `large` (good for recording a demo) or `none`. */
   setPreview(size: PreviewSize): void {
     this.previewSize = size;
-    this.preview.className = `preview ${size === 'none' ? 'hidden' : size}`;
+    this.preview.className = `preview ${size === 'none' ? 'hidden' : this.embedded ? 'embedded' : size}`;
   }
 
   private previewSize: PreviewSize = 'small';
+  private embedded = false;
 
   /** Shows a big "👍 Thumbs up" style notice for a moment. */
   showGesture(emoji: string, label: string): void {
@@ -341,6 +359,7 @@ export class Overlay {
   }
 
   destroy(): void {
+    this.embedHost?.remove();
     this.host.remove();
   }
 }

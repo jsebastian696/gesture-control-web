@@ -1,6 +1,6 @@
 {
   "name": "gesture-control-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Control any web page with your hand in front of the webcam: move the cursor, pinch to click, make a fist to scroll. MediaPipe hand tracking in the browser, one tag to add.",
   "keywords": [
     "gesture",

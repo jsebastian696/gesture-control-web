@@ -163,25 +163,61 @@ describe('GestureEngine', () => {
     expect(types(a)).not.toContain('press');
   });
 
-  it('a fast sweep of the open hand is a swipe (mirrored like a selfie)', () => {
-    const e = engine();
-    const g = (a: Array<{ type: string; name?: string }>) => a.filter((x) => x.type === 'gesture').map((x) => x.name);
-    e.update(makeHand({ ...OPEN, at: { x: 0.7, y: 0.5 } }), 0);
-    e.update(makeHand({ ...OPEN, at: { x: 0.55, y: 0.5 } }), 100);
-    // Camera x going down = the user's hand moving to their right = screen right.
-    expect(g(e.update(makeHand({ ...OPEN, at: { x: 0.4, y: 0.5 } }), 200))).toEqual(['swipe-right']);
-    e.update(makeHand({ ...OPEN, at: { x: 0.4, y: 0.5 } }), 1200);
-    e.update(makeHand({ ...OPEN, at: { x: 0.55, y: 0.5 } }), 1300);
-    expect(g(e.update(makeHand({ ...OPEN, at: { x: 0.7, y: 0.5 } }), 1400))).toEqual(['swipe-left']);
-  });
-
-  it('a slow move is not a swipe', () => {
-    const e = engine();
-    const all: string[] = [];
-    for (let i = 0; i <= 10; i++) {
-      for (const a of e.update(makeHand({ ...OPEN, at: { x: 0.7 - i * 0.03, y: 0.5 } }), i * 200)) all.push(a.type);
+  describe('page turn (sideways palm sweep)', () => {
+    const swipes = (a: Array<{ type: string; name?: string }>) => a.filter((x) => x.type === 'gesture').map((x) => x.name);
+    /** Feeds a sweep of camera x positions, one frame every 33 ms. */
+    function sweep(e: GestureEngine, xs: number[], t0: number, fingers: object = OPEN): string[] {
+      const out: string[] = [];
+      xs.forEach((x, i) => out.push(...(swipes(e.update(makeHand({ ...fingers, at: { x: x, y: 0.5 } }), t0 + i * 33)) as string[])));
+      return out;
     }
-    expect(all).not.toContain('gesture');
+
+    it("a quick sweep to the user's left (camera x going up) is swipe-left", () => {
+      expect(sweep(engine(), [0.4, 0.47, 0.54, 0.6, 0.66], 0)).toEqual(['swipe-left']);
+    });
+
+    it("a quick sweep to the user's right is swipe-right", () => {
+      expect(sweep(engine(), [0.66, 0.6, 0.54, 0.47, 0.4], 0)).toEqual(['swipe-right']);
+    });
+
+    it('still fires when the pose flickers during the motion (blurred fingers)', () => {
+      const e = engine();
+      const out = [
+        ...sweep(e, [0.4, 0.47], 0),
+        ...sweep(e, [0.54], 66, { index: true, middle: true, ring: true }), // looks like "other" for a frame
+        ...sweep(e, [0.6, 0.66], 99),
+      ];
+      expect(out).toEqual(['swipe-left']);
+    });
+
+    it('works near the edge of the camera frame', () => {
+      expect(sweep(engine(), [0.95, 0.88, 0.81, 0.74], 0)).toEqual(['swipe-right']);
+    });
+
+    it('the hand coming back does not turn the page the other way', () => {
+      const e = engine();
+      expect(sweep(e, [0.4, 0.47, 0.54, 0.6, 0.66], 0)).toEqual(['swipe-left']);
+      expect(sweep(e, [0.66, 0.6, 0.54, 0.47, 0.4], 300)).toEqual([]); // return stroke
+      expect(sweep(e, [0.4, 0.47, 0.54, 0.6, 0.66], 1600)).toEqual(['swipe-left']); // next page
+      expect(sweep(e, [0.66, 0.6, 0.54, 0.47, 0.4], 3200)).toEqual(['swipe-right']); // later, going back is fine
+    });
+
+    it('a slow move or a fist sweep is not a page turn', () => {
+      const slow = engine();
+      const out: string[] = [];
+      for (let i = 0; i <= 10; i++) out.push(...(swipes(slow.update(makeHand({ ...OPEN, at: { x: 0.4 + i * 0.03, y: 0.5 } }), i * 120)) as string[]));
+      expect(out).toEqual([]);
+      expect(sweep(engine(), [0.4, 0.47, 0.54, 0.6, 0.66], 0, FIST)).toEqual([]);
+    });
+
+    it('a mostly vertical move is not a page turn', () => {
+      const e = engine();
+      const out: string[] = [];
+      [[0.5, 0.3], [0.52, 0.42], [0.55, 0.55], [0.58, 0.68], [0.6, 0.8]].forEach(([x, y], i) =>
+        out.push(...(swipes(e.update(makeHand({ ...OPEN, at: { x: x!, y: y! } }), i * 33)) as string[])),
+      );
+      expect(out).toEqual([]);
+    });
   });
 
   it('paused: gestures still fire but nothing is clicked', () => {
