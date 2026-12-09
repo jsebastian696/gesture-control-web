@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+demo/gesture-cursor.global.js
+demo/gesture-cursor.global.js.map
+*.log
+.DS_Store

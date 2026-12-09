@@ -1,0 +1,87 @@
+{
+  "name": "gesture-cursor",
+  "version": "0.1.0",
+  "description": "Control any web page with your hand in front of the webcam: move the cursor, pinch to click, make a fist to scroll. MediaPipe hand tracking in the browser, one tag to add.",
+  "keywords": [
+    "gesture",
+    "hand-tracking",
+    "mediapipe",
+    "webcam",
+    "cursor",
+    "touchless",
+    "hands-free",
+    "accessibility",
+    "computer-vision",
+    "web-component",
+    "react",
+    "pinch"
+  ],
+  "license": "MIT",
+  "author": "Juan Sebastian Nieto (https://github.com/jsebastian696)",
+  "homepage": "https://jsebastian696.github.io/gesture-cursor/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jsebastian696/gesture-cursor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jsebastian696/gesture-cursor/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./dist/element.js",
+    "./dist/element.cjs",
+    "./dist/gesture-cursor.global.js"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/gesture-cursor.global.js",
+  "jsdelivr": "./dist/gesture-cursor.global.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./element": {
+      "import": "./dist/element.js",
+      "require": "./dist/element.cjs"
+    },
+    "./react": {
+      "import": "./dist/react.js",
+      "require": "./dist/react.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "demo": "npm run build && node -e \"require('fs').cpSync('dist/gesture-cursor.global.js','demo/gesture-cursor.global.js')\" && npx --yes http-server demo -p 5175 -c-1",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0"
+  },
+  "peerDependencies": {
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

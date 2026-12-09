@@ -1,0 +1,229 @@
+import { PageDriver, Overlay } from './dom';
+import { GestureEngine, type EngineOptions, type GestureAction } from './engine';
+import type { Hand } from './gestures';
+
+/** The exact `@mediapipe/tasks-vision` version in package.json: the WASM runtime must match the JS bindings. */
+export const MEDIAPIPE_VERSION = '1.3.0';
+
+export const DEFAULT_MODEL =
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+export const DEFAULT_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+
+export type GestureCursorErrorCode =
+  | 'unsupported'
+  | 'insecure-context'
+  | 'not-allowed'
+  | 'not-found'
+  | 'in-use'
+  | 'model-load-failed'
+  | 'unknown';
+
+export class GestureCursorError extends Error {
+  readonly code: GestureCursorErrorCode;
+  constructor(code: GestureCursorErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = 'GestureCursorError';
+    this.code = code;
+  }
+}
+
+export function normalizeCameraError(e: unknown): GestureCursorErrorCode {
+  if (typeof window !== 'undefined' && window.isSecureContext === false) return 'insecure-context';
+  const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'not-allowed';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'not-found';
+  if (name === 'NotReadableError' || name === 'TrackStartError') return 'in-use';
+  return 'unknown';
+}
+
+export function isCameraSupported(): boolean {
+  return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+}
+
+export interface GestureCursorOptions extends Omit<Partial<EngineOptions>, 'viewport'> {
+  /** Show a small mirrored camera preview with the tracked hand. Default `true`. */
+  preview?: boolean;
+  /** Cursor color. Default `#2dc8ff`. */
+  accentColor?: string;
+  /** z-index of the cursor and preview. Default 2147483000. */
+  zIndex?: number;
+  /** URL of `hand_landmarker.task`. Self-host it for offline use. */
+  modelUrl?: string;
+  /** Base URL of the MediaPipe WASM files. */
+  wasmUrl?: string;
+  /** `GPU` (default, falls back to CPU) or `CPU`. */
+  delegate?: 'GPU' | 'CPU';
+  /** Let the cursor click and scroll the page. `false` = only emit actions. Default `true`. */
+  drivePage?: boolean;
+  /** Every action the engine produces. */
+  onAction?: (action: GestureAction) => void;
+}
+
+export interface GestureCursor {
+  stop(): void;
+  pause(): void;
+  resume(): void;
+  readonly paused: boolean;
+  readonly running: boolean;
+}
+
+interface Landmarker {
+  detectForVideo(video: HTMLVideoElement, t: number): { landmarks: Hand[] };
+  close(): void;
+}
+
+// Replaced at build time: true only in the <script> (IIFE) build.
+declare const __GLOBAL_BUILD__: boolean;
+
+type Vision = typeof import('@mediapipe/tasks-vision');
+
+async function importVision(): Promise<Vision> {
+  if (__GLOBAL_BUILD__) {
+    // The <script> build loads MediaPipe from the CDN instead of bundling ~1 MB of JS.
+    const url = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
+    return (await import(/* @vite-ignore */ url)) as Vision;
+  }
+  return await import('@mediapipe/tasks-vision');
+}
+
+async function loadLandmarker(o: GestureCursorOptions): Promise<Landmarker> {
+  const { FilesetResolver, HandLandmarker } = await importVision();
+  const files = await FilesetResolver.forVisionTasks(o.wasmUrl ?? DEFAULT_WASM);
+  const create = (delegate: 'GPU' | 'CPU') =>
+    HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: o.modelUrl ?? DEFAULT_MODEL, delegate: delegate },
+      runningMode: 'VIDEO',
+      numHands: 1,
+      minHandDetectionConfidence: 0.6,
+      minTrackingConfidence: 0.5,
+    });
+  try {
+    return (await create(o.delegate ?? 'GPU')) as unknown as Landmarker;
+  } catch (e) {
+    if (o.delegate === 'CPU') throw e;
+    return (await create('CPU')) as unknown as Landmarker;
+  }
+}
+
+let current: GestureCursor | null = null;
+
+/**
+ * Opens the front camera and lets the user drive the page with one hand.
+ * Only one gesture cursor runs at a time.
+ *
+ * ```ts
+ * const cursor = await startGestureCursor();
+ * // later
+ * cursor.stop();
+ * ```
+ *
+ * @throws {GestureCursorError}
+ */
+export async function startGestureCursor(options: GestureCursorOptions = {}): Promise<GestureCursor> {
+  current?.stop();
+  if (!isCameraSupported()) {
+    throw new GestureCursorError(normalizeCameraError(null) === 'insecure-context' ? 'insecure-context' : 'unsupported');
+  }
+
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false,
+    });
+  } catch (e) {
+    throw new GestureCursorError(normalizeCameraError(e));
+  }
+
+  let landmarker: Landmarker;
+  try {
+    landmarker = await loadLandmarker(options);
+  } catch (e) {
+    stream.getTracks().forEach((t) => t.stop());
+    throw new GestureCursorError('model-load-failed', e instanceof Error ? e.message : undefined);
+  }
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.srcObject = stream;
+  await video.play().catch(() => undefined);
+
+  const engine = new GestureEngine({
+    ...options,
+    viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
+  });
+  const overlay = new Overlay({
+    accent: options.accentColor ?? '#2dc8ff',
+    zIndex: options.zIndex ?? 2147483000,
+    preview: options.preview ?? true,
+    video: video,
+  });
+  const driver = options.drivePage === false ? null : new PageDriver();
+
+  let running = true;
+  let raf = 0;
+  let lastVideoTime = -1;
+
+  const emit = (action: GestureAction) => {
+    overlay.render(action, engine.isPaused);
+    driver?.apply(action);
+    try {
+      options.onAction?.(action);
+    } catch {
+      /* never break the loop */
+    }
+    window.dispatchEvent(new CustomEvent('gesture-cursor', { detail: action }));
+  };
+
+  const loop = () => {
+    if (!running) return;
+    raf = requestAnimationFrame(loop);
+    if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime;
+    const now = performance.now();
+    let hand: Hand | null = null;
+    try {
+      hand = landmarker.detectForVideo(video, now).landmarks[0] ?? null;
+    } catch {
+      return;
+    }
+    overlay.drawHand(hand);
+    for (const action of engine.update(hand, now)) emit(action);
+    overlay.setBadge(engine.isPaused ? '⏸' : hand ? '✋' : '…');
+  };
+  raf = requestAnimationFrame(loop);
+
+  const controller: GestureCursor = {
+    get paused() {
+      return engine.isPaused;
+    },
+    get running() {
+      return running;
+    },
+    pause() {
+      engine.setPaused(true);
+    },
+    resume() {
+      engine.setPaused(false);
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(raf);
+      driver?.leave();
+      stream.getTracks().forEach((t) => t.stop());
+      try {
+        landmarker.close();
+      } catch {
+        /* ignore */
+      }
+      overlay.destroy();
+      if (current === controller) current = null;
+      window.dispatchEvent(new CustomEvent('gesture-cursor-stop'));
+    },
+  };
+  current = controller;
+  return controller;
+}
